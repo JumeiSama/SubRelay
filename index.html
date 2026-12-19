@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>PortRelay · Mac 上的多模型 AI API 中转站</title>
+<title>SubRelay · Mac 上的多模型 AI API 中转站</title>
 <meta name="description" content="在 Mac 上搭建自己的 AI API 中转站。集中接入 GPT、Claude 和 Gemini，为不同应用分发 API Key，查看请求、Token 用量和费用。">
 <style>
 *{box-sizing:border-box}
@@ -63,14 +63,14 @@ footer{border-top:1px solid var(--line);padding:24px 0;flex-wrap:wrap}
 </style>
 </head>
 <body>
-<header><a class="brand" href="./"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#374ede"/><path d="M11 30V11h13a6 6 0 0 1 0 12H11" fill="none" stroke="#b3c7ff" stroke-width="4"/><circle cx="11" cy="23" r="4" fill="white"/></svg>PortRelay</a><nav><a href="#start">接入指南</a><a href="https://github.com/JumeiSama/PortRelay/releases">版本记录</a><a href="https://github.com/JumeiSama/PortRelay">GitHub ↗</a></nav></header>
+<header><a class="brand" href="./"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#374ede"/><path d="M28 12H17C9 12 9 20 17 20H23C31 20 31 28 23 28H12" fill="none" stroke="#b3c7ff" stroke-width="4"/><circle cx="12" cy="28" r="4" fill="white"/></svg>SubRelay</a><nav><a href="#start">接入指南</a><a href="https://github.com/JumeiSama/SubRelay/releases">版本记录</a><a href="https://github.com/JumeiSama/SubRelay">GitHub ↗</a></nav></header>
 <main>
 <div class="hero">
 <section>
 <div class="mono kicker">AI API GATEWAY　/　macOS</div>
 <h1>在 Mac 上搭建<br>自己的 <em>AI 中转站</em></h1>
 <p class="intro">把 GPT、Claude 和 Gemini 接到同一个本地网关。为编程工具和应用分发独立的 API Key，集中查看每次调用的模型、Token 用量和费用。</p>
-<div class="actions"><a class="cta" href="https://github.com/JumeiSama/PortRelay/releases/latest/download/PortRelay-0.2.30-macOS-arm64.dmg">下载 Mac 版 DMG <span>↓</span></a><a href="#start">如何接入 →</a></div>
+<div class="actions"><a class="cta" href="https://github.com/JumeiSama/SubRelay/releases/latest/download/SubRelay-0.2.30-macOS-arm64.dmg">下载 Mac 版 DMG <span>↓</span></a><a href="#start">如何接入 →</a></div>
 <small>Apple 芯片 · macOS 13+ · 需自备上游账号或 API Key</small>
 </section>
 <section class="panel" aria-label="切换模型查看 API 请求示例">
@@ -86,22 +86,22 @@ footer{border-top:1px solid var(--line);padding:24px 0;flex-wrap:wrap}
 </section>
 </div>
 <section class="features">
-<article><span class="mono">01 / MODELS</span><h2>多模型接入</h2><p>支持 OpenAI Responses、Anthropic Messages 和 Gemini 原生接口。让不同客户端通过 PortRelay 调用对应的模型。</p></article>
+<article><span class="mono">01 / MODELS</span><h2>多模型接入</h2><p>支持 OpenAI Responses、Anthropic Messages 和 Gemini 原生接口。让不同客户端通过 SubRelay 调用对应的模型。</p></article>
 <article><span class="mono">02 / API KEYS</span><h2>为每个应用分配密钥</h2><p>给编程助手、聊天客户端和自己的脚本分别创建密钥。上游凭据留在网关里，单独停用某个应用也更方便。</p></article>
 <article><span class="mono">03 / USAGE</span><h2>看清每次调用的成本</h2><p>在用量记录中按模型和密钥查看请求，核对输入、输出 Token 和费用，找出用量增长的来源。</p></article>
 </section>
 <section class="steps" id="start">
 <h2>接入第一个 AI 应用</h2>
 <ol>
-<li><b>启动本地网关。</b>打开 DMG，将 PortRelay 拖入「应用程序」。从菜单栏复制初始密码，用 <code>admin@sub2api.local</code> 登录并修改密码。</li>
-<li><b>添加模型服务。</b>在后台添加自己的上游账号或 API Key，配置对应的平台分组，创建供客户端使用的 PortRelay 密钥。</li>
+<li><b>启动本地网关。</b>打开 DMG，将 SubRelay 拖入「应用程序」。从菜单栏复制初始密码，用 <code>admin@sub2api.local</code> 登录并修改密码。</li>
+<li><b>添加模型服务。</b>在后台添加自己的上游账号或 API Key，配置对应的平台分组，创建供客户端使用的 SubRelay 密钥。</li>
 <li><b>连接客户端。</b>例如在兼容 OpenAI 的客户端中，将 Base URL 设为 <code>http://127.0.0.1:8080/v1</code>，填入新密钥并选择已开通的模型。实际端口以本机后台地址为准。</li>
 </ol>
 <small>上方示例仅展示请求体和示意回复，不发送真实请求。模型可用性取决于上游账号和分组配置。</small>
-<p><a href="https://github.com/JumeiSama/PortRelay/blob/mac-desktop/desktop/mac/README.md">安装、升级与可选的账号代理设置 ↗</a></p>
+<p><a href="https://github.com/JumeiSama/SubRelay/blob/mac-desktop/desktop/mac/README.md">安装、升级与可选的账号代理设置 ↗</a></p>
 <small>已内置 PostgreSQL 和 Redis，无需 Docker。应用采用临时签名，未经 Apple 公证。</small>
 </section></main>
-<footer><span>PortRelay · 基于 Sub2API</span><a href="https://github.com/JumeiSama/PortRelay/issues">反馈问题 ↗</a></footer>
+<footer><span>SubRelay · 基于 Sub2API</span><a href="https://github.com/JumeiSama/SubRelay/issues">反馈问题 ↗</a></footer>
 <script>
 // 静态样例只用于说明各协议的请求结构，切换时无需访问本机服务或提供密钥。
 const promptText = '用一句话解释什么是 API。'
