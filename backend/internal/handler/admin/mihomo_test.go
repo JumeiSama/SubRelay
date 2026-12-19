@@ -1,6 +1,8 @@
 package admin
 
 import (
+	"context"
+	"github.com/Wei-Shaw/sub2api/internal/service"
 	"strings"
 	"testing"
 )
@@ -68,5 +70,33 @@ func TestDesktopMihomoMultiFeed(t *testing.T) {
 	apply(add)
 	if s.Ports["\x002\x00Tokyo"] != 31002 || s.Ports["Tokyo"] != 31000 {
 		t.Fatal("port reused")
+	}
+}
+
+type recycleFixture struct{ service.AdminService }
+
+func (recycleFixture) ReclaimDesktopPorts(_ context.Context, ports []int, _ string) (map[int]bool, error) {
+	free := map[int]bool{}
+	for _, port := range ports {
+		if port != 31002 {
+			free[port] = true
+		}
+	}
+	return free, nil
+}
+
+// 中间空位应优先复用，仍绑定的旧端口必须继续保留 REJECT。
+func TestDesktopMihomoRecycle(t *testing.T) {
+	s := feedState{Ports: map[string]int{"live": 31000, "\x001\x00unused": 31001, "\x001\x00bound": 31002},
+		Feeds: []subscription{{ID: 0, YAML: "proxies: [{name: live, type: http}, {name: added, type: http}]"}}}
+	if !s.reclaim(recycleFixture{}) {
+		t.Fatal("unused port not released")
+	}
+	cfg, _, err := makeConfig(&s)
+	if err != nil || s.Ports["added"] != 31001 || s.Ports["live"] != 31000 || !strings.Contains(string(cfg), `"port":31002,"proxy":"REJECT"`) {
+		t.Fatal("unsafe reuse", err)
+	}
+	if s.reclaim(recycleFixture{}) {
+		t.Fatal("unexpected second release")
 	}
 }

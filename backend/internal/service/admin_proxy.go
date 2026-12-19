@@ -628,3 +628,14 @@ func (s *adminServiceImpl) saveProxyLatency(ctx context.Context, proxyID int64, 
 		logger.LegacyPrintf("service.admin", "Warning: store proxy latency cache failed: %v", err)
 	}
 }
+
+// 仅桌面端的 PostgreSQL 仓库提供此操作。无法确认绑定状态时保留拒绝端口。
+func (s *adminServiceImpl) ReclaimDesktopPorts(ctx context.Context, ports []int, password string) (map[int]bool, error) {
+	repo, ok := s.proxyRepo.(interface {
+		ReclaimDesktopPorts(context.Context, []int, string) (map[int]bool, error)
+	})
+	if !ok || password == "" {
+		return nil, fmt.Errorf("无法校验托管代理")
+	}
+	return repo.ReclaimDesktopPorts(ctx, ports, password)
+}

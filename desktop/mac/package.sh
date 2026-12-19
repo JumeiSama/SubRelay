@@ -15,7 +15,7 @@ cat >"$C/Info.plist" <<PLIST
 <key>CFBundleExecutable</key><string>PortRelay</string>
 <key>CFBundleName</key><string>PortRelay</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>3</string>
+<key>CFBundleVersion</key><string>4</string>
 <key>CFBundleShortVersionString</key><string>0.2.30</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
 <key>LSUIElement</key><true/>

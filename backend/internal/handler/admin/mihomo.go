@@ -136,6 +136,12 @@ func makeConfig(s *feedState) ([]byte, int, error) {
 		}
 		s.Password = hex.EncodeToString(key[:])
 	}
+	// 回收后端口不再连续。先预留所有现有端口（包括 REJECT），再从最低空位开始分配。
+	used := map[int]bool{}
+	for _, port := range s.Ports {
+		used[port] = true
+	}
+	nextPort := 31000
 	active := map[string]string{}
 	proxies := []nodeMap{}
 	// 不允许订阅指定 DIRECT、代理链或本地证书路径。内部名称与订阅名称隔离。
@@ -171,9 +177,13 @@ func makeConfig(s *feedState) ([]byte, int, error) {
 			}
 			if s.Ports[name] == 0 {
 				if len(s.Ports) >= 2000 {
-					return nil, 0, errors.New("历史端口已满")
+					return nil, 0, errors.New("端口已满，请解除已删除订阅的账号绑定")
 				}
-				s.Ports[name] = 31000 + len(s.Ports)
+				for used[nextPort] {
+					nextPort++
+				}
+				s.Ports[name] = nextPort
+				nextPort++
 			}
 			target := fmt.Sprintf("exit-%d", s.Ports[name])
 			p["name"] = target
@@ -184,7 +194,7 @@ func makeConfig(s *feedState) ([]byte, int, error) {
 			return nil, 0, fmt.Errorf("%s 没有支持的节点", f.Name)
 		}
 	}
-	if len(active) == 0 && len(s.Ports) == 0 {
+	if len(active) == 0 && len(s.Ports) == 0 && len(s.Feeds) > 0 {
 		return nil, 0, errors.New("未找到支持的 proxies 节点")
 	}
 	listeners := []nodeMap{}
@@ -200,14 +210,58 @@ func makeConfig(s *feedState) ([]byte, int, error) {
 	return b, len(active), err
 }
 
+type portReclaimer interface {
+	ReclaimDesktopPorts(context.Context, []int, string) (map[int]bool, error)
+}
+
+// 只回收整个订阅已删除的端口。订阅中暂时消失的节点仍可在下次更新恢复原绑定。
+// 使用副本，避免后续内核验证失败时污染内存中正在运行的端口表。
+func (s *feedState) reclaim(svc service.AdminService) bool {
+	if s.YAML != "" || len(s.Ports) == 0 {
+		return false
+	}
+	live := map[string]bool{}
+	for _, f := range s.Feeds {
+		live[fmt.Sprint(f.ID)] = true
+	}
+	candidates := []int{}
+	for key, port := range s.Ports {
+		id := "0"
+		if parts := strings.Split(key, "\x00"); len(parts) == 3 {
+			id = parts[1]
+		}
+		if !live[id] {
+			candidates = append(candidates, port)
+		}
+	}
+	if len(candidates) == 0 {
+		return false
+	}
+	repo, ok := svc.(portReclaimer)
+	if !ok {
+		return false
+	}
+	free, err := repo.ReclaimDesktopPorts(context.Background(), candidates, s.Password)
+	if err != nil || len(free) == 0 {
+		return false
+	}
+	keep := map[string]int{}
+	for k, v := range s.Ports {
+		if !free[v] {
+			keep[k] = v
+		}
+	}
+	s.Ports = keep
+	return true
+}
+
 func (e *engine) apply(s feedState, svc service.AdminService) error {
+	s.reclaim(svc)
 	cfg, n, err := makeConfig(&s)
 	if err != nil {
 		return err
 	}
-	if n == 0 && len(s.Ports) == 0 {
-		return errors.New("请输入订阅")
-	}
+
 	bin := os.Getenv("MIHOMO_BIN")
 	if err = os.WriteFile("core.next", cfg, 0600); err != nil {
 		return err
@@ -234,6 +288,10 @@ func (e *engine) apply(s feedState, svc service.AdminService) error {
 	service.DesktopCoreBlocked.Store(true)
 	e.stop()
 	e.feedState = s
+	if len(s.Ports) == 0 {
+		e.status = "尚未导入订阅"
+		return nil
+	}
 	// 端口预检避免把其它进程的监听误认为是当前订阅的代理。
 	for _, port := range s.Ports {
 		ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))
@@ -406,6 +464,13 @@ func (h *ProxyHandler) RegisterCore(group *gin.RouterGroup) {
 	go func() {
 		for range time.Tick(time.Minute) {
 			core.Lock()
+			// 账号稍后解绑时也要自动回收。无变更时不重启内核。
+			candidate := core.feedState
+			if candidate.reclaim(h.adminService) {
+				if err := core.apply(candidate, h.adminService); err != nil {
+					core.status = err.Error()
+				}
+			}
 			// 每次只处理一个到期来源，避免一个慢订阅拖住所有其他更新。
 			for _, f := range core.Feeds {
 				if f.URL != "" && time.Since(f.Updated) >= 6*time.Hour && time.Now().After(core.retry[f.ID]) {

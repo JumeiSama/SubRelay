@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"database/sql"
+	"github.com/lib/pq"
 	"sort"
 	"strings"
 	"time"
@@ -824,4 +825,38 @@ func (r *proxyRepository) CountExpiringSoon(ctx context.Context, now time.Time) 
 		  AND expires_at > $2 AND expires_at <= $2 + (expiry_warn_days || ' days')::interval`,
 		[]any{service.StatusActive, now}, &c)
 	return c, err
+}
+
+// ReclaimDesktopPorts 在同一条 SQL 中检查引用并软删除托管代理。
+// 被引用的旧记录、非本应用创建的本机代理都必须保留，不能仅凭端口号删除。
+// 已被管理员手动删除的记录若仍有账号引用，同样不能复用该端口。
+func (r *proxyRepository) ReclaimDesktopPorts(ctx context.Context, ports []int, password string) (map[int]bool, error) {
+	rows, err := r.sql.QueryContext(ctx, `
+ WITH candidates AS (SELECT DISTINCT unnest($1::int[]) AS port),
+ safe AS (
+ SELECT c.port FROM candidates c WHERE c.port BETWEEN 31000 AND 32999 AND NOT EXISTS (
+ SELECT 1 FROM proxies p WHERE p.port=c.port AND p.host IN ('127.0.0.1','localhost','::1')
+ AND ((p.deleted_at IS NULL AND (p.username IS DISTINCT FROM 'desktop' OR p.password IS DISTINCT FROM $2 OR p.protocol <> 'http'))
+ OR EXISTS (SELECT 1 FROM accounts a WHERE a.deleted_at IS NULL AND (a.proxy_id=p.id OR a.proxy_fallback_origin_id=p.id))
+ OR EXISTS (SELECT 1 FROM proxies b WHERE b.deleted_at IS NULL AND b.backup_proxy_id=p.id))
+ )),
+ removed AS (
+ UPDATE proxies p SET deleted_at=now(), updated_at=now()
+ FROM safe s WHERE p.port=s.port AND p.host='127.0.0.1' AND p.username='desktop' AND p.password=$2
+ AND p.protocol='http' AND p.deleted_at IS NULL RETURNING p.id
+ )
+ SELECT port FROM safe`, pq.Array(ports), password)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	free := map[int]bool{}
+	for rows.Next() {
+		var port int
+		if err := rows.Scan(&port); err != nil {
+			return nil, err
+		}
+		free[port] = true
+	}
+	return free, rows.Err()
 }
