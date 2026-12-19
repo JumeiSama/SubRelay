@@ -23,7 +23,17 @@ import (
 )
 
 // 订阅仅提供出站节点。控制端口、DNS、脚本与分流规则均由桌面端控制。
+type subscription struct {
+	ID              int
+	Name, URL, YAML string
+	Updated         time.Time
+	Count           int
+}
 type feedState struct {
+	Feeds []subscription
+	Next  int
+	// 旧版单订阅字段仅用于首次迁移。
+
 	URL      string
 	YAML     string
 	Ports    map[string]int
@@ -33,9 +43,11 @@ type feedState struct {
 type engine struct {
 	sync.Mutex
 	feedState
-	cmd    *exec.Cmd
-	done   chan struct{}
-	status string
+	cmd      *exec.Cmd
+	done     chan struct{}
+	status   string
+	failures map[int]string
+	retry    map[int]time.Time
 }
 
 var core engine
@@ -107,11 +119,12 @@ func fetchFeed(raw string) (string, error) {
 type nodeMap = map[string]any
 
 func makeConfig(s *feedState) ([]byte, int, error) {
-	var feed struct {
-		Proxies []nodeMap `yaml:"proxies"`
-	}
-	if yaml.Unmarshal([]byte(s.YAML), &feed) != nil || len(feed.Proxies) > 500 {
-		return nil, 0, errors.New("需要 Clash YAML，最多 500 个节点")
+	// 旧订阅使用 ID 0，保留原始节点键、端口及数据库中的代理 ID。
+	if s.YAML != "" {
+		s.Feeds = []subscription{{Name: "原有订阅", URL: s.URL, YAML: s.YAML, Updated: s.Updated}}
+		s.URL = ""
+		s.YAML = ""
+		s.Updated = time.Time{}
 	}
 	if s.Ports == nil {
 		s.Ports = map[string]int{}
@@ -126,31 +139,52 @@ func makeConfig(s *feedState) ([]byte, int, error) {
 	active := map[string]string{}
 	proxies := []nodeMap{}
 	// 不允许订阅指定 DIRECT、代理链或本地证书路径。内部名称与订阅名称隔离。
-	for _, p := range feed.Proxies {
-		switch p["type"] {
-		case "http", "socks5", "ss", "ssr", "vmess", "vless", "trojan", "hysteria2", "tuic", "anytls", "snell":
-		default:
-			continue
+	for i := range s.Feeds {
+		f := &s.Feeds[i]
+		var feed struct {
+			Proxies []nodeMap `yaml:"proxies"`
 		}
-		name, _ := p["name"].(string)
-		if strings.TrimSpace(name) == "" || len(name) > 100 || active[name] != "" {
-			return nil, 0, errors.New("节点名为空、重复或过长")
+		if yaml.Unmarshal([]byte(f.YAML), &feed) != nil || feed.Proxies == nil || len(feed.Proxies) > 500 {
+			return nil, 0, fmt.Errorf("%s 需要 Clash YAML，每个订阅最多 500 个节点", f.Name)
 		}
-		for _, key := range []string{"dialer-proxy", "interface-name", "routing-mark", "certificate", "private-key", "ca", "ca-str", "ip-version"} {
-			delete(p, key)
-		}
-		if s.Ports[name] == 0 {
-			if len(s.Ports) >= 2000 {
-				return nil, 0, errors.New("历史端口已满")
+		f.Count = 0
+		for _, p := range feed.Proxies {
+			switch p["type"] {
+			case "http", "socks5", "ss", "ssr", "vmess", "vless", "trojan", "hysteria2", "tuic", "anytls", "snell":
+			default:
+				continue
 			}
-			s.Ports[name] = 31000 + len(s.Ports)
+			name, _ := p["name"].(string)
+			if strings.TrimSpace(name) == "" || len(name) > 100 || strings.ContainsRune(name, 0) {
+				return nil, 0, errors.New("节点名为空、重复或过长")
+			}
+			// 使用不会重复分配的订阅 ID 隔离同名节点，删除再添加不继承旧出口。
+			if f.ID != 0 {
+				name = fmt.Sprintf("\x00%d\x00%s", f.ID, name)
+			}
+			if active[name] != "" {
+				return nil, 0, fmt.Errorf("%s 存在重复节点名", f.Name)
+			}
+			f.Count++
+			for _, key := range []string{"dialer-proxy", "interface-name", "routing-mark", "certificate", "private-key", "ca", "ca-str", "ip-version"} {
+				delete(p, key)
+			}
+			if s.Ports[name] == 0 {
+				if len(s.Ports) >= 2000 {
+					return nil, 0, errors.New("历史端口已满")
+				}
+				s.Ports[name] = 31000 + len(s.Ports)
+			}
+			target := fmt.Sprintf("exit-%d", s.Ports[name])
+			p["name"] = target
+			active[name] = target
+			proxies = append(proxies, p)
 		}
-		target := fmt.Sprintf("exit-%d", s.Ports[name])
-		p["name"] = target
-		active[name] = target
-		proxies = append(proxies, p)
+		if f.Count == 0 && (len(feed.Proxies) > 0 || len(s.Ports) == 0) {
+			return nil, 0, fmt.Errorf("%s 没有支持的节点", f.Name)
+		}
 	}
-	if len(active) == 0 && (feed.Proxies == nil || len(s.Ports) == 0) {
+	if len(active) == 0 && len(s.Ports) == 0 {
 		return nil, 0, errors.New("未找到支持的 proxies 节点")
 	}
 	listeners := []nodeMap{}
@@ -251,7 +285,17 @@ func (e *engine) apply(s feedState, svc service.AdminService) error {
 		if existing[port] {
 			continue
 		}
-		_, err = svc.CreateProxy(context.Background(), &service.CreateProxyInput{Name: "M · " + name, Protocol: "http", Host: "127.0.0.1", Port: port, Username: "desktop", Password: s.Password, FallbackMode: "none"})
+		label := name
+		if parts := strings.Split(name, "\x00"); len(parts) == 3 {
+			label = "已移除 #" + parts[1] + " · " + parts[2]
+			for _, f := range s.Feeds {
+				if fmt.Sprint(f.ID) == parts[1] {
+					label = fmt.Sprintf("%s #%d · %s", f.Name, f.ID, parts[2])
+					break
+				}
+			}
+		}
+		_, err = svc.CreateProxy(context.Background(), &service.CreateProxyInput{Name: fmt.Sprintf("M · %.94s", label), Protocol: "http", Host: "127.0.0.1", Port: port, Username: "desktop", Password: s.Password, FallbackMode: "none"})
 		if err != nil {
 			return errors.New("代理入库失败，请检查端口冲突")
 		}
@@ -260,32 +304,86 @@ func (e *engine) apply(s feedState, svc service.AdminService) error {
 	return nil
 }
 
-func (h *ProxyHandler) syncFeed(raw, content string, refresh bool) {
-	s := core.feedState
-	s.Ports = map[string]int{}
-	for k, v := range core.Ports {
-		s.Ports[k] = v
+type feedRequest struct {
+	Action, URL, YAML, Name string
+	ID                      *int
+}
+
+// 修改副本后再生成完整配置。某个订阅下载或解析失败时，其余订阅与上次成功配置不变。
+func (s feedState) change(req feedRequest) (feedState, error) {
+	s.Feeds = append([]subscription(nil), s.Feeds...)
+	ports := map[string]int{}
+	for k, v := range s.Ports {
+		ports[k] = v
 	}
-	if !refresh {
-		s.URL = raw
-		s.YAML = content
-	}
-	if s.URL != "" {
-		data, err := fetchFeed(s.URL)
-		if err != nil {
-			core.status = err.Error()
-			return
+	s.Ports = ports
+	idx := -1
+	for i, f := range s.Feeds {
+		if req.ID != nil && *req.ID == f.ID {
+			idx = i
 		}
-		s.YAML = data
 	}
-	if strings.TrimSpace(s.YAML) == "" {
-		core.status = "订阅为空"
-		return
+	if req.Action == "add" {
+		name := strings.TrimSpace(req.Name)
+		if name == "" || len([]rune(name)) > 24 || strings.ContainsAny(name, "\x00\r\n") {
+			return s, errors.New("请输入 1–24 字的订阅名")
+		}
+		for _, f := range s.Feeds {
+			if strings.EqualFold(f.Name, name) {
+				return s, errors.New("订阅名已存在")
+			}
+		}
+		s.Next++
+		idx = len(s.Feeds)
+		s.Feeds = append(s.Feeds, subscription{ID: s.Next, Name: name})
 	}
-	s.Updated = time.Now()
-	if err := core.apply(s, h.adminService); err != nil {
-		core.status = err.Error()
+	if idx < 0 {
+		return s, errors.New("未找到指定订阅，请刷新页面")
 	}
+	f := &s.Feeds[idx]
+	switch req.Action {
+	case "delete":
+		s.Feeds = append(s.Feeds[:idx], s.Feeds[idx+1:]...)
+		return s, nil
+	case "add", "replace":
+		f.URL = strings.TrimSpace(req.URL)
+		f.YAML = req.YAML
+	case "refresh":
+	default:
+		return s, errors.New("未知操作")
+	}
+	if f.URL != "" {
+		data, err := fetchFeed(f.URL)
+		if err != nil {
+			return s, err
+		}
+		f.YAML = data
+	}
+	if strings.TrimSpace(f.YAML) == "" {
+		return s, errors.New("订阅为空")
+	}
+	f.Updated = time.Now()
+	return s, nil
+}
+func (h *ProxyHandler) syncFeed(req feedRequest) string {
+	s, err := core.feedState.change(req)
+	if err == nil {
+		err = core.apply(s, h.adminService)
+	}
+	if req.ID != nil {
+		id := *req.ID
+		if err == nil {
+			delete(core.failures, id)
+			delete(core.retry, id)
+		} else if req.Action == "refresh" {
+			core.failures[id] = err.Error()
+			core.retry[id] = time.Now().Add(15 * time.Minute)
+		}
+	}
+	if err != nil {
+		return err.Error()
+	}
+	return ""
 }
 
 func (h *ProxyHandler) RegisterCore(group *gin.RouterGroup) {
@@ -294,9 +392,12 @@ func (h *ProxyHandler) RegisterCore(group *gin.RouterGroup) {
 	}
 	service.DesktopCoreBlocked.Store(true)
 	core.status = "尚未导入订阅"
+	core.failures = map[int]string{}
+	core.retry = map[int]time.Time{}
 	if data, err := os.ReadFile("subscription.json"); err == nil {
 		var s feedState
 		if json.Unmarshal(data, &s) == nil {
+			core.feedState = s
 			if err := core.apply(s, h.adminService); err != nil {
 				core.status = err.Error()
 			}
@@ -305,8 +406,12 @@ func (h *ProxyHandler) RegisterCore(group *gin.RouterGroup) {
 	go func() {
 		for range time.Tick(time.Minute) {
 			core.Lock()
-			if core.URL != "" && time.Since(core.Updated) >= 6*time.Hour {
-				h.syncFeed("", "", true)
+			// 每次只处理一个到期来源，避免一个慢订阅拖住所有其他更新。
+			for _, f := range core.Feeds {
+				if f.URL != "" && time.Since(f.Updated) >= 6*time.Hour && time.Now().After(core.retry[f.ID]) {
+					h.syncFeed(feedRequest{Action: "refresh", ID: &f.ID})
+					break
+				}
 			}
 			core.Unlock()
 		}
@@ -314,16 +419,21 @@ func (h *ProxyHandler) RegisterCore(group *gin.RouterGroup) {
 	handler := func(c *gin.Context) {
 		core.Lock()
 		defer core.Unlock()
+		msg := ""
 		if c.Request.Method == "POST" {
-			var input struct{ URL, YAML, Action string }
+			var input feedRequest
 			c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 5<<20)
 			if c.ShouldBindJSON(&input) != nil {
 				response.BadRequest(c, "输入无效")
 				return
 			}
-			h.syncFeed(strings.TrimSpace(input.URL), input.YAML, input.Action == "refresh")
+			msg = h.syncFeed(input)
 		}
-		response.Success(c, gin.H{"running": core.alive(), "status": core.status, "auto": core.URL != "", "updated": core.Updated})
+		feeds := []gin.H{}
+		for _, f := range core.Feeds {
+			feeds = append(feeds, gin.H{"id": f.ID, "name": f.Name, "auto": f.URL != "", "updated": f.Updated, "count": f.Count, "error": core.failures[f.ID]})
+		}
+		response.Success(c, gin.H{"running": core.alive(), "status": core.status, "feeds": feeds, "error": msg})
 	}
 	group.GET("/mihomo", handler)
 	group.POST("/mihomo", handler)

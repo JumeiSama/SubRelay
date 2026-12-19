@@ -23,3 +23,50 @@ func TestDesktopMihomo(t *testing.T) {
 		}
 	}
 }
+
+// 从旧版升级后，两个来源即使提供同名节点也必须拥有不同的固定端口。
+// 删除、重建和失败更新均不得改变其他订阅占用的端口。
+func TestDesktopMihomoMultiFeed(t *testing.T) {
+	const content = "proxies: [{name: Tokyo, type: http, server: example.org, port: 80}]"
+	s := feedState{YAML: content, Ports: map[string]int{"Tokyo": 31000}, Password: "legacy"}
+	apply := func(req feedRequest) {
+		t.Helper()
+		next, err := s.change(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err = makeConfig(&next); err != nil {
+			t.Fatal(err)
+		}
+		s = next
+	}
+	if _, _, err := makeConfig(&s); err != nil {
+		t.Fatal(err)
+	}
+	add := feedRequest{Action: "add", Name: "第二订阅", YAML: content}
+	apply(add)
+	if len(s.Feeds) != 2 || s.Ports["Tokyo"] != 31000 || s.Ports["\x001\x00Tokyo"] != 31001 || s.Password != "legacy" {
+		t.Fatal("migration or isolation failed")
+	}
+	if _, err := s.change(add); err == nil {
+		t.Fatal("duplicate subscription")
+	}
+	id := 1
+	apply(feedRequest{Action: "refresh", ID: &id})
+	bad, err := s.change(feedRequest{Action: "replace", ID: &id, YAML: "invalid"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err = makeConfig(&bad); err == nil || s.Feeds[1].YAML != content {
+		t.Fatal("invalid update leaked")
+	}
+	apply(feedRequest{Action: "delete", ID: &id})
+	cfg, _, _ := makeConfig(&s)
+	if !strings.Contains(string(cfg), `"proxy":"REJECT"`) {
+		t.Fatal("removed feed was not blocked")
+	}
+	apply(add)
+	if s.Ports["\x002\x00Tokyo"] != 31002 || s.Ports["Tokyo"] != 31000 {
+		t.Fatal("port reused")
+	}
+}
