@@ -15,13 +15,14 @@ cat >"$C/Info.plist" <<PLIST
 <key>CFBundleExecutable</key><string>PortRelay</string>
 <key>CFBundleName</key><string>PortRelay</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>4</string>
+<key>CFBundleIconFile</key><string>PortRelay.icns</string>
+<key>CFBundleVersion</key><string>5</string>
 <key>CFBundleShortVersionString</key><string>0.2.30</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
 <key>LSUIElement</key><true/>
 </dict></plist>
 PLIST
-cp desktop/mac/start.sh work/redis-7.2.12/src/redis-server work/trial/sub2api work/mihomo work/Mihomo-LICENSE LICENSE "$R/"
+cp desktop/mac/PortRelay.icns desktop/mac/start.sh work/redis-7.2.12/src/redis-server work/trial/sub2api work/mihomo work/Mihomo-LICENSE LICENSE "$R/"
 cp backend/resources/model-pricing/model_prices_and_context_window.json "$R/pricing.json"
 cp work/redis-7.2.12/COPYING "$R/Redis-LICENSE"
 cp work/postgresql-17.9/COPYRIGHT "$R/PostgreSQL-LICENSE"

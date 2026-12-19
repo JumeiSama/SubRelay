@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
+  <!-- 沿用官网的 P 标志，留出透明边距以匹配 macOS 图标的视觉尺寸。 -->
+  <defs>
+    <linearGradient id="blue" x2="0.35" y2="1">
+      <stop stop-color="#5674ff"/><stop offset="1" stop-color="#2c3bc6"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(3.5 3.5) scale(.825)">
+    <rect width="40" height="40" rx="10" fill="url(#blue)"/>
+    <path d="M11 30V11h13a6 6 0 0 1 0 12H11" fill="none" stroke="#c4d4ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="11" cy="23" r="4" fill="white"/>
+  </g>
+</svg>

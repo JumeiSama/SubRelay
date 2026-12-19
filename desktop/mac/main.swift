@@ -10,6 +10,12 @@ final class Controller: NSObject, NSApplicationDelegate {
     var quitting = false
 
     func applicationDidFinishLaunching(_ note: Notification) {
+        // 单独复制图标，避免菜单栏的小尺寸影响 Finder 和系统弹窗中的原图。
+        if let icon = NSApp.applicationIconImage?.copy() as? NSImage {
+            icon.size = NSSize(width: 20, height: 20)
+            item.button?.image = icon
+            item.button?.imagePosition = .imageLeading
+        }
         item.button?.title = "PortRelay …"
         let menu = NSMenu()
         for (title, action) in [("打开控制台", #selector(showPanel)), ("复制初始密码 · admin@sub2api.local", #selector(password)), ("打开数据目录", #selector(folder)), ("退出并停止服务", #selector(stop))] {
