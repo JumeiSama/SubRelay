@@ -1,0 +1,69 @@
+#!/bin/bash
+set -eu
+# 所有密钥与数据库文件只允许当前用户读取。
+umask 077
+export PATH=/usr/bin:/bin:/usr/sbin:/sbin LC_ALL=C
+R="$(cd "$(dirname "$0")" && pwd)"
+export DATA_DIR="${SUB2API_HOME:-$HOME/Library/Application Support/Sub2API}"
+mkdir -p "$DATA_DIR"
+cd "$DATA_DIR"
+exec 3>&1 >>desktop.log 2>&1
+# 只关闭本次启动的进程，先停止 API，再让数据库刷盘。
+cleanup(){
+  trap - EXIT TERM INT
+  for p in ${api:-} ${redis:-} ${pg:-}; do
+    kill "$p" 2>/dev/null || true
+    wait "$p" || true
+  done
+}
+trap cleanup EXIT
+trap 'exit 0' TERM INT
+port(){
+  local n=$1
+  while lsof -nP -iTCP:$n -sTCP:LISTEN >/dev/null; do ((n+=1)); done
+  echo "$n"
+}
+export SERVER_HOST=127.0.0.1 DATABASE_HOST=127.0.0.1 REDIS_HOST=127.0.0.1
+SERVER_PORT=$(port 8080)
+DATABASE_PORT=$(port 25432)
+REDIS_PORT=$(port 26379)
+export SERVER_PORT DATABASE_PORT REDIS_PORT
+# 密码通过文件或环境传递，避免出现在进程参数中。
+for f in db.key redis.key admin.key; do
+  if [[ ! -s $f ]]; then openssl rand -hex 18 > "$f"; fi
+done
+export DATABASE_PASSWORD="$(cat db.key)" REDIS_PASSWORD="$(cat redis.key)"
+export ADMIN_EMAIL=admin@sub2api.local ADMIN_PASSWORD="$(cat admin.key)" AUTO_SETUP=true
+# 两步验证密钥必须跨重启保持稳定。
+if [[ ! -s totp.key ]]; then openssl rand -hex 32 >totp.key; fi
+export TOTP_ENCRYPTION_KEY="$(cat totp.key)"
+mkdir -p data
+if [[ ! -s data/model_pricing.json ]]; then cp "$R/pricing.json" data/model_pricing.json; fi
+P="$R/pg/bin"
+if [[ ! -f db/PG_VERSION ]]; then
+  "$P/initdb" -D db -U postgres -E UTF8 --locale=C --auth=scram-sha-256 --pwfile=db.key
+fi
+"$P/postgres" -D db -h 127.0.0.1 -p "$DATABASE_PORT" -k '' &
+pg=$!
+printf 'bind 127.0.0.1\nport %s\nrequirepass %s\nappendonly yes\n' "$REDIS_PORT" "$REDIS_PASSWORD" > redis.conf
+"$R/redis-server" ./redis.conf &
+redis=$!
+# 确认两个子进程均已就绪，避免首次迁移遇到连接失败。
+for i in {1..120}; do
+  kill -0 "$pg" "$redis"
+  if nc -z 127.0.0.1 "$DATABASE_PORT" && nc -z 127.0.0.1 "$REDIS_PORT"; then break; fi
+  sleep .25
+done
+"$R/sub2api" &
+api=$!
+for i in {1..600}; do
+  kill -0 "$api" "$pg" "$redis"
+  if curl --noproxy '*' -fs http://127.0.0.1:$SERVER_PORT/health >/dev/null; then
+    echo "$SERVER_PORT"
+    echo "$SERVER_PORT" >&3
+    wait "$api"
+    exit 1
+  fi
+  sleep .25
+done
+exit 1
