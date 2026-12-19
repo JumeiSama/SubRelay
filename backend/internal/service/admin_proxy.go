@@ -106,6 +106,10 @@ func (s *adminServiceImpl) UpdateProxy(ctx context.Context, id int64, input *Upd
 		return nil, err
 	}
 
+	// 内核托管的本地端口只能由订阅管理，禁止人为改成直连降级。
+	if proxy.Host == "127.0.0.1" && proxy.Username == "desktop" && proxy.Port >= 31000 && proxy.Port < 33000 {
+		return nil, infraerrors.BadRequest("MANAGED_PROXY", "请通过 Mihomo 订阅更新节点")
+	}
 	// Merge only supplied fields, then validate the resulting fallback configuration.
 	mode := proxy.FallbackMode
 	if input.FallbackMode != "" {

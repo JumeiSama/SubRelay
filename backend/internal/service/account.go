@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"math"
 	"net/url"
+	"os"
 	"reflect"
 	"slices"
 	"sort"
@@ -223,6 +224,10 @@ func (a *Account) EffectiveLoadFactor() int {
 }
 
 func (a *Account) IsSchedulable() bool {
+	// 代理关联加载失败时，桌面端不能把有绑定的账号当成直连账号。
+	if a.ProxyID != nil && a.Proxy == nil && os.Getenv("MIHOMO_BIN") != "" {
+		return false
+	}
 	if !a.IsActive() || !a.Schedulable {
 		return false
 	}

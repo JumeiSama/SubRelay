@@ -1,3 +1,9 @@
+# PortRelay · Apple Silicon
+
+[桌面版安装与订阅管理](desktop/mac/README.md) · [下载 DMG](https://github.com/JumeiSama/PortRelay/releases/latest)
+
+以下为上游 Sub2API 项目说明。
+
 <div align="center">
 
 <img src="assets/logo.svg" alt="Sub2API Logo" width="128" />

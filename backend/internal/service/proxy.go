@@ -4,6 +4,7 @@ import (
 	"net"
 	"net/url"
 	"strconv"
+	"sync/atomic"
 	"time"
 )
 
@@ -39,7 +40,14 @@ func (p *Proxy) IsExpired(now time.Time) bool {
 	return p.ExpiresAt != nil && !p.ExpiresAt.After(now)
 }
 
+// 只有桌面端显式启用此保护。内核退出或启动失败时，用不可连接的本地端口阻断请求。
+// 返回空 URL 会让上层客户端选择直连，因此这里必须始终提供非空代理地址。
+var DesktopCoreBlocked atomic.Bool
+
 func (p *Proxy) URL() string {
+	if DesktopCoreBlocked.Load() && p.Host == "127.0.0.1" && p.Username == "desktop" && p.Port >= 31000 && p.Port < 33000 {
+		return "http://127.0.0.1:0"
+	}
 	u := &url.URL{
 		Scheme: p.Protocol,
 		Host:   net.JoinHostPort(p.Host, strconv.Itoa(p.Port)),

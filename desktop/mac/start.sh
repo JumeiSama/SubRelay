@@ -54,6 +54,7 @@ for i in {1..120}; do
   if nc -z 127.0.0.1 "$DATABASE_PORT" && nc -z 127.0.0.1 "$REDIS_PORT"; then break; fi
   sleep .25
 done
+export MIHOMO_BIN="$R/mihomo"
 "$R/sub2api" &
 api=$!
 for i in {1..600}; do
