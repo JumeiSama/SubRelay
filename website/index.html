@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PortRelay · Mac 上的多账号 API 网关</title>
+<meta name="description" content="在 Apple 芯片 Mac 上运行本地 API 网关，管理多个 Mihomo 订阅，为每个账号固定出口。">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f7f1;color:#102e2b;font:16px/1.7 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}main,header,footer{width:min(1160px,90%);margin:auto}header,nav,.row,footer,.brand{display:flex;align-items:center;justify-content:space-between;gap:20px}header{height:88px;border-bottom:1px solid #ccd7cf}.brand{font:bold 24px system-ui;letter-spacing:-1px;gap:10px}svg{width:39px}a{color:inherit;text-decoration:none}a:hover{text-decoration:underline}nav,footer,small{font-size:14px}.hero{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:6%;padding:94px 0}h1{font-size:clamp(40px,4.6vw,68px);line-height:1.18;letter-spacing:-.055em;margin:24px 0}em{font-style:normal;color:#08755f}p,small{color:#506863}p{max-width:28em}.cta{display:inline-flex;align-items:center;gap:20px;padding:14px 23px;border-radius:12px;color:white;background:#066451;font-weight:600;margin:16px 0 10px}.cta:hover{background:#004d40;text-decoration:none}small{display:block}.mono{font:600 12px/1.6 ui-monospace,monospace;letter-spacing:.08em}.panel{background:#0c302e;color:#f5fff9;padding:28px;border-radius:24px;box-shadow:0 20px 48px #182e2820}.panel .mono{color:#96dac0}.panel .row:first-child{padding-bottom:16px;border-bottom:1px solid #ffffff25}.panel .row{gap:8px}.lines{padding:20px 0}.line{display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;gap:6px;padding:12px 0}.line b{font-size:14px;border-radius:9px;background:#ffffff0e;padding:12px;text-align:center;font-weight:500}.link{text-align:center;color:#a4ffca;font:13px monospace}.link:after{content:'';display:block;height:2px;margin:7px 0;background:linear-gradient(90deg,#317365,#a7ffd3,#317365)}.line.off .link{color:#ffbd93}.off .link:after{background:repeating-linear-gradient(90deg,#ffbd93 0 5px,transparent 5px 9px)}.line.off b:last-child{color:#ffbd93}button{cursor:pointer;color:#bcffdd;background:transparent;border:1px solid #50837b;border-radius:8px;padding:9px 12px;font-size:13px}.panel output{font-size:13px;color:#c0d7d1}.features{display:grid;grid-template-columns:repeat(3,1fr);gap:5%;padding:46px 0;border-block:1px solid #ccd7cf}h2{font-size:23px;letter-spacing:-.04em;margin:12px 0 0}.features p{font-size:15px;margin:8px 0}.features .mono{color:#08755f}.steps{padding:45px 0}.steps a,footer a{text-decoration:underline}li{margin:10px 0}footer{border-top:1px solid #ccd7cf;padding:24px 0;color:#506863;flex-wrap:wrap}@media(max-width:850px){.hero,.features{grid-template-columns:1fr;gap:28px;padding:40px 0}.panel{padding:18px}.line b{font-size:12px;padding:10px 3px}.panel .row{flex-wrap:wrap}.brand{font-size:20px}nav{gap:12px}nav a:first-child{display:none}header{height:70px}}
+</style>
+</head>
+<body>
+<header><a class="brand" href="./"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#066451"/><path d="M11 30V11h13a6 6 0 0 1 0 12H11" fill="none" stroke="#baffd6" stroke-width="4"/><circle cx="11" cy="23" r="4" fill="white"/></svg>PortRelay</a><nav><a href="#start">安装指南</a><a href="https://github.com/JumeiSama/PortRelay/releases">版本记录</a><a href="https://github.com/JumeiSama/PortRelay">GitHub ↗</a></nav></header>
+<main><div class="hero"><section><div class="mono">MACOS 13+　 /　 APPLE SILICON</div>
+<h1>多个账号，<br><em>各走自己的出口。</em></h1>
+<p>在 Mac 上运行本地 API 网关。集中管理多个 Mihomo 订阅，为每个上游账号指定节点，节点失效时阻断该线路。</p>
+<a class="cta" href="https://github.com/JumeiSama/PortRelay/releases/latest/download/PortRelay-0.2.30-macOS-arm64.dmg">下载 Mac 版 DMG <span>↓</span></a>
+<small>0.2.30 · 构建 4　仅支持 Apple 芯片 · 未经 Apple 公证</small></section>
+<section class="panel" aria-label="端口回收交互示例"><div class="row"><strong>端口回收演示</strong><span class="mono">LOCAL / DEMO</span></div>
+<div class="lines">
+<div class="line"><b>账号 A</b><div class="link">:31000</div><b>东京 · 01</b></div>
+<div class="line" id="bound"><b>账号 B</b><div class="link">:31001</div><b id="b">香港 · 02</b></div>
+<div class="line"><b id="account">未绑定</b><div class="link">:31002</div><b id="c">香港 · 03</b></div>
+</div><div class="row"><output id="result" aria-live="polite">试试删除含两个节点的香港订阅</output><button id="step">删除香港订阅</button></div></section></div>
+<section class="features"><article><span class="mono">01 / FEEDS</span><h2>多个订阅，独立更新</h2><p>添加 HTTPS 链接或粘贴 Clash YAML。链接每 6 小时更新，不同订阅中的同名节点分开管理。</p></article>
+<article><span class="mono">02 / ROUTES</span><h2>先测试，再绑定</h2><p>在后台查看节点延迟和出口 IP，再为账号选择代理。未配置代理的账号仍可直连。</p></article>
+<article><span class="mono">03 / PORTS</span><h2>空闲端口自动复用</h2><p>删除订阅时释放未绑定的端口。仍有账号引用的端口保留并阻断，解除引用后自动回收。</p></article></section>
+<section class="steps" id="start"><h2>从安装到绑定出口</h2><ol><li>升级前退出旧版并备份数据。打开 DMG，将 PortRelay 拖入「应用程序」。</li><li>启动应用，从菜单栏复制初始密码，用 <code>admin@sub2api.local</code> 登录并修改密码。</li><li>在「代理管理」添加订阅，测试节点后，在账号设置中选择以 <b>M ·</b> 开头的代理。</li></ol>
+<small>已内置 PostgreSQL、Redis 和 Mihomo，无需 Docker。<a href="https://github.com/JumeiSama/PortRelay/blob/mac-desktop/desktop/mac/README.md">查看数据目录与升级说明 ↗</a></small></section></main>
+<footer><span>PortRelay · 基于 Sub2API</span><a href="https://github.com/JumeiSama/PortRelay/issues">反馈问题 ↗</a></footer>
+<script>
+// 仅本地示意端口生命周期，不读取或修改用户的实际订阅。
+const el = id => document.getElementById(id)
+let phase = 0
+el('step').onclick = () => {
+ phase = (phase + 1) % 3
+ el('bound').classList.toggle('off', phase !== 0)
+ el('b').textContent = phase ? '已阻断' : '香港 · 02'
+ el('c').textContent = ['香港 · 03', '已回收', '新加坡 · 01'][phase]
+ el('account').textContent = phase === 2 ? '账号 C' : '未绑定'
+ el('result').textContent = ['试试删除含两个节点的香港订阅', '账号 B 保持阻断，31002 已释放', '新出口复用 31002，账号 B 仍被阻断'][phase]
+ el('step').textContent = ['删除香港订阅', '添加新出口', '重置演示'][phase]
+}
+</script></body></html>

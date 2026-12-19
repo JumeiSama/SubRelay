@@ -1,6 +1,21 @@
 # PortRelay · Apple Silicon
 
-[桌面版安装与订阅管理](desktop/mac/README.md) · [下载 DMG](https://github.com/JumeiSama/PortRelay/releases/latest)
+在 Mac 上运行本地 API 网关，为每个账号绑定独立的 Mihomo 出口。内置 PostgreSQL、Redis 和 Mihomo，无需另装 Docker。
+
+**[下载 Mac ARM64 版](https://github.com/JumeiSama/PortRelay/releases/latest/download/PortRelay-0.2.30-macOS-arm64.dmg)** · [项目网站与端口演示](https://jumeisama.github.io/PortRelay/) · [安装与升级](desktop/mac/README.md) · [版本记录](https://github.com/JumeiSama/PortRelay/releases)
+
+## 0.2.30 · 构建 4
+
+| 场景 | 处理方式 |
+| --- | --- |
+| 多个订阅含同名节点 | 独立分配端口，账号可单独选择 |
+| 删除订阅，节点未绑定 | 自动回收端口，新节点优先复用空位 |
+| 删除订阅，节点仍有账号或备用引用 | 保留端口并拒绝连接，解除引用后约一分钟回收 |
+| 订阅更新时节点暂时消失 | 保留原绑定并阻断，等待同名节点恢复 |
+
+支持 macOS 13 及以上的 Apple 芯片 Mac。应用采用临时签名，未经 Apple 公证。升级前请退出旧版并备份 `~/Library/Application Support/Sub2API`。未绑定代理的账号仍可直连。
+
+---
 
 以下为上游 Sub2API 项目说明。
 
