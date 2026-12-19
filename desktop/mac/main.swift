@@ -16,7 +16,7 @@ final class Controller: NSObject, NSApplicationDelegate {
             item.button?.image = icon
             item.button?.imagePosition = .imageLeading
         }
-        item.button?.title = "PortRelay …"
+        item.button?.title = "SubRelay …"
         let menu = NSMenu()
         for (title, action) in [("打开控制台", #selector(showPanel)), ("复制初始密码 · admin@sub2api.local", #selector(password)), ("打开数据目录", #selector(folder)), ("退出并停止服务", #selector(stop))] {
             menu.addItem(withTitle: title, action: action, keyEquivalent: "").target = self
@@ -32,11 +32,11 @@ final class Controller: NSObject, NSApplicationDelegate {
             guard let port = Int(String(decoding: bytes, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)) else { return }
             DispatchQueue.main.async {
                 self.address = URL(string: "http://127.0.0.1:\(port)/")
-                self.item.button?.title = "PortRelay"
+                self.item.button?.title = "SubRelay"
                 self.showPanel()
                 if !FileManager.default.fileExists(atPath: self.data.appendingPathComponent(".welcomed").path) {
                     let alert = NSAlert()
-                    alert.messageText = "PortRelay 已就绪"
+                    alert.messageText = "SubRelay 已就绪"
                     alert.informativeText = "管理员邮箱为 admin@sub2api.local。点击下方按钮复制随机初始密码，登录后请修改密码。"
                     alert.addButton(withTitle: "复制初始密码")
                     alert.addButton(withTitle: "稍后")
@@ -48,7 +48,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         }
         service.terminationHandler = { _ in DispatchQueue.main.async {
             if self.quitting { NSApp.reply(toApplicationShouldTerminate: true); return }
-            self.item.button?.title = "PortRelay !"
+            self.item.button?.title = "SubRelay !"
             self.address = nil
             let alert = NSAlert()
             alert.messageText = "服务已停止，请查看数据目录中的 desktop.log"

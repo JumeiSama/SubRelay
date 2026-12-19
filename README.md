@@ -1,8 +1,8 @@
-# PortRelay · Apple Silicon
+# SubRelay · Apple Silicon
 
 在 Mac 上运行本地 API 网关，为每个账号绑定独立的 Mihomo 出口。内置 PostgreSQL、Redis 和 Mihomo，无需另装 Docker。
 
-**[下载 Mac ARM64 版](https://github.com/JumeiSama/PortRelay/releases/latest/download/PortRelay-0.2.30-macOS-arm64.dmg)** · [项目网站与端口演示](https://jumeisama.github.io/PortRelay/) · [安装与升级](desktop/mac/README.md) · [版本记录](https://github.com/JumeiSama/PortRelay/releases)
+**[下载 Mac ARM64 版](https://github.com/JumeiSama/SubRelay/releases/latest/download/SubRelay-0.2.30-macOS-arm64.dmg)** · [项目官网](https://subrelay.luxsylva.tech/) · [安装与升级](desktop/mac/README.md) · [版本记录](https://github.com/JumeiSama/SubRelay/releases)
 
 ## 0.2.30 · 构建 4
 

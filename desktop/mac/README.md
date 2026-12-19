@@ -1,6 +1,6 @@
-# PortRelay 0.2.30 · Apple Silicon
+# SubRelay 0.2.30 · Apple Silicon
 
-将 PortRelay.app 拖入 Applications，打开后等待菜单栏显示 PortRelay。首次登录用 admin@sub2api.local，在菜单中复制随机初始密码，登录后请修改。重启后菜单仍只提供初始密码。
+将 SubRelay.app 拖入 Applications，打开后等待菜单栏显示 SubRelay。首次登录用 admin@sub2api.local，在菜单中复制随机初始密码，登录后请修改。重启后菜单仍只提供初始密码。
 
 服务仅监听本机，默认使用 8080、25432、26379，端口占用时顺延。退出请使用菜单栏「退出并停止服务」。完全退出后可备份整个 `~/Library/Application Support/Sub2API` 目录。目录包含数据库和明文密钥，请勿分享。独立数据目录不会自动迁移已有服务器。
 
