@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 840" preserveAspectRatio="none" fill="none">
+  <!-- 宽幅底图按页面宽度伸展。相交的色带与侧栏呼应，焦点留在右侧的交互演示。 -->
+  <defs>
+    <linearGradient id="ice" x2="1" y2=".36">
+      <stop stop-color="#8cc2ff"/><stop offset=".24" stop-color="#ceeaff"/>
+      <stop offset=".48" stop-color="#79ceff"/><stop offset=".74" stop-color="#6e70fb"/>
+      <stop offset="1" stop-color="#dbacff"/>
+    </linearGradient>
+    <linearGradient id="ocean" x2=".97" y2="0">
+      <stop stop-color="#9376ff"/><stop offset=".27" stop-color="#70defe"/>
+      <stop offset=".51" stop-color="#4677fc"/><stop offset=".76" stop-color="#8056fb"/>
+      <stop offset="1" stop-color="#708eff"/>
+    </linearGradient>
+    <linearGradient id="light" x2="0" y2="1">
+      <stop stop-color="#fff" stop-opacity=".85"/><stop offset=".5" stop-color="#fff" stop-opacity=".1"/>
+      <stop offset="1" stop-color="#fff" stop-opacity=".7"/>
+    </linearGradient>
+    <linearGradient id="fade" x2="0" y2="1">
+      <stop stop-color="white" stop-opacity="0"/>
+      <stop offset=".16" stop-color="white"/><stop offset=".78" stop-color="white"/>
+      <stop offset="1" stop-color="white" stop-opacity="0"/>
+    </linearGradient>
+    <mask id="edge"><rect width="1600" height="840" fill="url(#fade)"/></mask>
+    <filter id="diffuse" x="-20%" y="-40%" width="140%" height="180%"><feGaussianBlur stdDeviation="42"/></filter>
+    <path id="swell" d="M-40 704C317 601 610 896 897 523S1389 321 1650 46V580C1143 186 1018 763 719 726S191 513-40 761Z"/>
+    <path id="current" d="M-40 668C273 819 531 665 776 544C1090 527 1220 810 1650 248V551C1238 773 1152 352 757 635C510 813 111 714-40 700Z"/>
+  </defs>
+  <g mask="url(#edge)">
+    <use href="#swell" fill="url(#ocean)" filter="url(#diffuse)" opacity=".5"/>
+    <use href="#swell" fill="url(#ice)" opacity=".62"/>
+    <use href="#swell" fill="url(#light)" stroke="white" stroke-opacity=".8"/>
+    <path d="M-20 780C362 585 541 978 959 431S1443 262 1640 69V320C1302 43 1131 485 829 624S300 619-20 792Z" fill="url(#ice)" opacity=".65"/>
+    <use href="#current" fill="url(#ocean)" opacity=".66"/>
+    <use href="#current" fill="url(#light)" opacity=".72" stroke="#fff"/>
+    <path d="M-50 709C365 812 595 511 871 583S1447 636 1660 143V369C1452 610 1243 704 916 598S451 725-50 794Z" fill="url(#ice)" opacity=".48"/>
+    <g stroke="white" stroke-width="1.15" opacity=".65">
+      <path d="M-10 790C315 613 584 866 864 593S1393 529 1620 117"/>
+      <path d="M-10 699C326 824 598 589 910 576S1394 693 1620 311"/>
+      <path d="M-10 778C326 589 610 856 910 467S1394 345 1620 86"/>
+    </g>
+  </g>
+</svg>
