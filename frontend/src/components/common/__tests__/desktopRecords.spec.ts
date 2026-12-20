@@ -15,8 +15,8 @@ describe('Mac 分区记录', () => {
   })
 
   it('账号用量与操作分区独立，详情按原有列顺序展示', () => {
-    const { sections, details } = organizeRecord('accounts', fields('actions', 'notes', 'usage', 'priority', 'name', 'created_at'))
-    expect(sections.map(section => section.map(c => c.key))).toEqual([['name'], ['priority'], ['usage'], ['actions']])
-    expect(details).toEqual(fields('notes', 'created_at'))
+    const { sections, details } = organizeRecord('accounts', fields('actions', 'notes', 'usage', 'priority', 'name', 'created_at', 'status', 'capacity', 'schedulable'))
+    expect(sections.map(section => section.map(c => c.key))).toEqual([['name'], ['status', 'capacity'], ['usage'], ['schedulable'], ['actions']])
+    expect(details).toEqual(fields('notes', 'priority', 'created_at'))
   })
 })

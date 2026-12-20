@@ -4,9 +4,11 @@ import type { Column } from './types'
 // 自动进入详情，新加字段也不会因没有配置布局而丢失。沿用用户的列可见性设置。
 const layouts = {
   accounts: [
-    ['name', 'id', 'platform_type', 'groups'],
-    ['status', 'capacity', 'priority', 'schedulable'],
+    // 状态与并发共用一列。用量组件始终挂载，展开时复用已有的采集结果。
+    ['name'],
+    ['status', 'capacity'],
     ['usage'],
+    ['schedulable'],
     ['actions']
   ],
   groups: [['name', 'id'], ['platform'], ['account_count', 'status'], ['actions']],

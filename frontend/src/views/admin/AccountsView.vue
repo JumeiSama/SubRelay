@@ -204,22 +204,31 @@
           default-sort-key="name"
           default-sort-order="asc"
           :sort-storage-key="ACCOUNT_SORT_STORAGE_KEY"
-          :estimate-row-height="156"
+          :estimate-row-height="isDesktop ? 89 : 156"
           :overscan="5"
           :virtualize-threshold="50"
         >
-          <!-- 没有勾选时，只保留对筛选结果的操作。选中账号后才展开整排批量工具，
-               为小窗口保留足够的记录高度，也明确区分当前页和全部结果。 -->
+          <!-- 快捷筛选与高级筛选共用服务端状态和分页。只展示当前条件的真实总数，
+               不把当前页中几条账号的数量当作全部账号数。 -->
           <template v-if="isDesktop" #record-tools>
-            <button v-if="!selIds.length && pagination.total" type="button" :disabled="selectingAllResults" @click="handleSelectAllResults">
-              {{ selectingAllResults ? t('admin.accounts.bulkActions.selectingAll')
-                : t('admin.accounts.bulkActions.selectAllResults', { count: pagination.total }) }}
-            </button>
-            <button v-if="!selIds.length" type="button" @click="openBulkEditFiltered">{{ t('admin.accounts.bulkEdit.submit') }}</button>
-            <span v-if="isColumnVisible('usage')" class="inline-flex items-center gap-1">
-              {{ t('admin.accounts.columns.usageWindows') }}
-              <HelpTooltip :content="t('admin.accounts.usageWindowsHint')" width-class="w-72" />
+            <div class="pool-tabs" role="group" :aria-label="t('admin.accounts.columns.status')">
+              <button v-for="tab in poolTabs" :key="tab.value" type="button"
+                :aria-pressed="(params.status || '') === tab.value" @click="setPoolStatus(tab.value)">
+                {{ tab.label }}
+                <span v-if="!loading && (params.status || '') === tab.value">{{ pagination.total }}</span>
+              </button>
+            </div>
+          </template>
+          <template v-if="isDesktop" #record-heading>
+            <span>{{ t('admin.accounts.poolAccount') }}</span>
+            <span>{{ isColumnVisible('status') ? t('admin.accounts.columns.status') : '' }}</span>
+            <span class="inline-flex items-center gap-1">
+              <template v-if="isColumnVisible('usage')">
+                {{ t('admin.accounts.poolUsage') }}
+                <HelpTooltip :content="t('admin.accounts.usageWindowsHint')" width-class="w-72" />
+              </template>
             </span>
+            <span class="text-center">{{ isColumnVisible('schedulable') ? t('admin.accounts.columns.schedulable') : '' }}</span>
           </template>
           <!-- 首次使用与筛选无结果分别给出下一步，避免误以为已有账号被删除。 -->
           <template v-if="isDesktop" #empty>
@@ -253,45 +262,57 @@
             <span class="font-mono text-xs text-gray-500 dark:text-gray-400">#{{ value }}</span>
           </template>
           <template #cell-name="{ row, value }">
-            <div class="flex flex-col">
-              <div class="flex items-center gap-1">
-                <HelpTooltip
-                  v-if="accountHomepageUrl(row)"
-                  :content="accountHomepageUrl(row)"
-                  width-class="w-max max-w-sm break-all"
-                  class="-ml-1"
-                >
-                  <template #trigger>
-                    <a
-                      :href="accountHomepageUrl(row)"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      class="border-b border-dotted border-gray-300 font-medium text-gray-900 dark:border-dark-600 dark:text-white"
-                    >
-                      {{ value }}
-                    </a>
-                  </template>
-                </HelpTooltip>
-                <span v-else class="font-medium text-gray-900 dark:text-white">{{ value }}</span>
-                <button
-                  v-if="row.type === 'apikey' || (row.platform === 'antigravity' && row.type === 'upstream')"
-                  type="button"
-                  class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-blue-600 hover:bg-blue-50 disabled:opacity-50 dark:text-blue-400 dark:hover:bg-blue-900/30"
-                  :title="t('admin.accounts.upstreamBilling.saveGroup')"
-                  :aria-label="t('admin.accounts.upstreamBilling.saveGroup')"
-                  :disabled="syncingUpstreamGroup.has(row.id)"
-                  @click.stop="syncUpstreamGroup(row)"
-                >
-                  <Icon name="refresh" size="xs" :class="{ 'animate-spin': syncingUpstreamGroup.has(row.id) }" />
-                </button>
-              </div>
-              <span
-                v-if="accountDisplayEmail(row) && (!isDesktop || accountDisplayEmail(row).toLowerCase() !== String(value).toLowerCase())"
-                class="text-xs text-gray-500 dark:text-gray-400 truncate max-w-[200px]"
-                :title="accountDisplayEmail(row) + (row.parent_chatgpt_account_id ? ' · ' + row.parent_chatgpt_account_id : '')"
-              >
-                {{ accountDisplayEmail(row) }}
+            <div :class="{ 'pool-identity': isDesktop }">
+              <span v-if="isDesktop && isColumnVisible('platform_type')" class="pool-platform" aria-hidden="true">
+                <PlatformIcon :platform="row.platform" size="lg" />
               </span>
+              <div class="flex min-w-0 flex-col" :class="{ 'gap-1': isDesktop }">
+                <div class="flex items-center gap-1">
+                  <HelpTooltip
+                    v-if="accountHomepageUrl(row)"
+                    :content="accountHomepageUrl(row)"
+                    width-class="w-max max-w-sm break-all"
+                    class="-ml-1"
+                  >
+                    <template #trigger>
+                      <a
+                        :href="accountHomepageUrl(row)"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="border-b border-dotted border-gray-300 font-medium text-gray-900 dark:border-dark-600 dark:text-white"
+                      >
+                        {{ value }}
+                      </a>
+                    </template>
+                  </HelpTooltip>
+                  <span v-else class="pool-name font-medium text-gray-900 dark:text-white" :title="value">{{ value }}</span>
+                  <button
+                    v-if="row.type === 'apikey' || (row.platform === 'antigravity' && row.type === 'upstream')"
+                    type="button"
+                    class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-blue-600 hover:bg-blue-50 disabled:opacity-50 dark:text-blue-400 dark:hover:bg-blue-900/30"
+                    :title="t('admin.accounts.upstreamBilling.saveGroup')"
+                    :aria-label="t('admin.accounts.upstreamBilling.saveGroup')"
+                    :disabled="syncingUpstreamGroup.has(row.id)"
+                    @click.stop="syncUpstreamGroup(row)"
+                  >
+                    <Icon name="refresh" size="xs" :class="{ 'animate-spin': syncingUpstreamGroup.has(row.id) }" />
+                  </button>
+                </div>
+                <span
+                  v-if="accountDisplayEmail(row) && (!isDesktop || accountDisplayEmail(row).toLowerCase() !== String(value).toLowerCase())"
+                  class="text-xs text-gray-500 dark:text-gray-400 truncate max-w-[200px]"
+                  :title="accountDisplayEmail(row) + (row.parent_chatgpt_account_id ? ' · ' + row.parent_chatgpt_account_id : '')"
+                >
+                  {{ accountDisplayEmail(row) }}
+                </span>
+                <div v-if="isDesktop" class="pool-meta">
+                  <PlatformTypeBadge v-if="isColumnVisible('platform_type')" summary
+                    :platform="row.platform" :type="row.type" :plan-type="getAccountPlanType(row)" />
+                  <span v-if="isColumnVisible('groups') && accountGroupsForRow(row).length">
+                    {{ accountGroupsForRow(row).map(group => group.name).join('、') }}
+                  </span>
+                </div>
+              </div>
             </div>
           </template>
           <template #cell-notes="{ value }">
@@ -327,7 +348,12 @@
             </div>
           </template>
           <template #cell-capacity="{ row }">
-            <AccountCapacityCell :account="row" />
+            <!-- 并发始终留在状态下方。展开时才展示额外的会话、费用和 RPM 限制。 -->
+            <span v-if="isDesktop" class="pool-concurrency"
+              :class="{ full: row.concurrency > 0 && row.current_concurrency >= row.concurrency }">
+              {{ t('admin.accounts.poolConcurrency') }} <b>{{ row.current_concurrency ?? 0 }} / {{ row.concurrency }}</b>
+            </span>
+            <AccountCapacityCell :account="row" :extras-only="isDesktop" />
           </template>
           <template #cell-status="{ row }">
             <div class="flex items-center gap-1.5">
@@ -482,17 +508,17 @@
           </template>
           <template #cell-actions="{ row }">
             <div class="flex items-center gap-1">
-              <button @click="handleEdit(row)" class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-primary-600 dark:hover:bg-dark-700 dark:hover:text-primary-400">
+              <button v-if="!isDesktop" @click="handleEdit(row)" class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-primary-600 dark:hover:bg-dark-700 dark:hover:text-primary-400">
                 <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10" /></svg>
                 <span class="text-xs">{{ t('common.edit') }}</span>
               </button>
-              <button @click="handleDelete(row)" class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400">
+              <button v-if="!isDesktop" @click="handleDelete(row)" class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400">
                 <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" /></svg>
                 <span class="text-xs">{{ t('common.delete') }}</span>
               </button>
-              <button @click="openMenu(row, $event)" class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900 dark:hover:bg-dark-700 dark:hover:text-white">
+              <button :aria-label="t('common.more') + ' · ' + row.name" :title="t('common.more')" @click="openMenu(row, $event)" class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900 dark:hover:bg-dark-700 dark:hover:text-white">
                 <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 12a.75.75 0 11-1.5 0 .75.75 0 011.5 0zM12.75 12a.75.75 0 11-1.5 0 .75.75 0 011.5 0zM18.75 12a.75.75 0 11-1.5 0 .75.75 0 011.5 0z" /></svg>
-                <span class="text-xs">{{ t('common.more') }}</span>
+                <span v-if="!isDesktop" class="text-xs">{{ t('common.more') }}</span>
               </button>
             </div>
           </template>
@@ -507,7 +533,7 @@
     <AccountTestModal :show="showTest" :account="testingAcc" @close="closeTestModal" />
     <AccountStatsModal :show="showStats" :account="statsAcc" @close="closeStatsModal" />
     <ScheduledTestsPanel :show="showSchedulePanel" :account-id="scheduleAcc?.id ?? null" :model-options="scheduleModelOptions" @close="closeSchedulePanel" />
-    <AccountActionMenu :show="menu.show" :account="menu.acc" :anchor-rect="menu.anchorRect" @close="menu.show = false" @test="handleTest" @stats="handleViewStats" @schedule="handleSchedule" @duplicate="handleDuplicateAccount" @reauth="handleReAuth" @refresh-token="handleRefresh" @recover-state="handleRecoverState" @reset-quota="handleResetQuota" @set-privacy="handleSetPrivacy" @create-spark-shadow="handleCreateSparkShadow" />
+    <AccountActionMenu :compact="isDesktop" @edit="handleEdit" @delete="handleDelete" :show="menu.show" :account="menu.acc" :anchor-rect="menu.anchorRect" @close="menu.show = false" @test="handleTest" @stats="handleViewStats" @schedule="handleSchedule" @duplicate="handleDuplicateAccount" @reauth="handleReAuth" @refresh-token="handleRefresh" @recover-state="handleRecoverState" @reset-quota="handleResetQuota" @set-privacy="handleSetPrivacy" @create-spark-shadow="handleCreateSparkShadow" />
     <SyncFromCrsModal :show="showSync" @close="showSync = false" @synced="reload" />
     <ImportDataModal :show="showImportData" @close="showImportData = false" @imported="handleDataImported" />
     <BulkEditAccountModal
@@ -537,6 +563,7 @@
 </template>
 
 <script setup lang="ts">
+import PlatformIcon from '@/components/common/PlatformIcon.vue'
 import RelayControl from '@/components/common/RelayControl.vue'
 import { isDesktop } from '@/desktop'
 import { ref, reactive, computed, onMounted, onUnmounted, toRaw, watch } from 'vue'
@@ -1417,6 +1444,19 @@ const saveAccountFilterValues = () => {
   } catch {
     // Filtering must remain available when browser storage is unavailable.
   }
+}
+
+const poolTabs = computed(() => [
+  { value: '', label: t('common.all') },
+  { value: 'active', label: t('admin.accounts.status.active') },
+  { value: 'rate_limited', label: t('admin.accounts.status.rateLimited') },
+  { value: 'unschedulable', label: t('admin.accounts.status.paused') }
+])
+
+function setPoolStatus(status: string) {
+  if (params.status === status) return
+  params.status = status
+  debouncedReload()
 }
 
 const debouncedReload = () => {

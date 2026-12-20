@@ -1,5 +1,7 @@
 <template>
-  <div class="platform-type inline-flex flex-col gap-0.5 text-xs font-medium">
+  <!-- 摘要沿用详细徽标的套餐映射，避免同一账号在两个视图中出现不同的套餐名称。 -->
+  <span v-if="summary">{{ platformLabel }} {{ planLabel }}</span>
+  <div v-else class="platform-type inline-flex flex-col gap-0.5 text-xs font-medium">
     <!-- Row 1: Platform + Type -->
     <div class="inline-flex items-center overflow-hidden rounded-md">
       <span :class="['inline-flex items-center gap-1 px-2 py-1', platformClass]">
@@ -77,6 +79,7 @@ import Icon from '@/components/icons/Icon.vue'
 const { t } = useI18n()
 
 interface Props {
+  summary?: boolean
   platform: AccountPlatform
   type: AccountType
   authMode?: string

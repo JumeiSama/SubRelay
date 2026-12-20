@@ -264,20 +264,10 @@ html.subrelay body button.select-trigger-error { border-color: var(--danger) }
   gap: clamp(12px, 1.6cqi, 28px);
   align-items: center;
 }
-.subrelay [data-layout=accounts] .record-main { grid-template-columns: 16px minmax(0,1.05fr) minmax(156px,.62fr) minmax(0,1.3fr) 122px }
 .subrelay [data-layout=proxies] .record-main { grid-template-columns: 16px minmax(0,1.55fr) minmax(0,1fr) minmax(0,.85fr) minmax(192px,1.1fr) }
 .subrelay .record-zone { display: flex; flex-direction: column; gap: 4px; align-items: stretch; min-width: 0 }
 .subrelay .record-field { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 9px }
 .subrelay .record-value { min-width: 0; max-width: 100%; flex: 1 1 auto }
-.subrelay [data-layout=accounts] .zone-0 {
-  flex-flow: row wrap;
-  align-items: center;
-  gap: 4px 10px;
-}
-/* 邮箱独占一行。平台和方案可成对换行，编号、分组及详情共用最后一行。 */
-.subrelay [data-layout=accounts] .zone-0 :is([data-field=name],[data-field=platform_type]) { flex-basis: 100% }
-.subrelay [data-layout=accounts] .zone-0 [data-field=id] { order: 1 }
-.subrelay [data-layout=accounts] .zone-0 .record-more { order: 2 }
 .subrelay .platform-type { flex-flow: row wrap; align-items: center; gap: 4px }
 .subrelay .platform-type > .inline-flex { flex-wrap: wrap }
 .subrelay .platform-type > .inline-flex > span { background: var(--hover); color: var(--ink); padding: 2px 5px }
@@ -295,9 +285,6 @@ html.subrelay body button.select-trigger-error { border-color: var(--danger) }
 .subrelay .record-zone [data-field=actions] button:hover { color: var(--accent); background: var(--tint) }
 .subrelay .record-zone [data-field=actions] button span { font-size: .6875rem }
 /* 不同列的操作共用触控面积，删除保留红色语义。 */
-.subrelay [data-layout=accounts] [data-field=actions] button { background: var(--hover); color: var(--secondary); border-radius: 11px; padding: 7px 6px }
-.subrelay [data-layout=accounts] [data-field=actions] button:nth-child(2) { color: var(--danger) }
-.subrelay [data-layout=accounts] [data-field=actions] button:nth-child(2):hover { background: #ee38591c }
 .subrelay .record-zone [data-field=priority] .inline-flex { border-radius: 10px }
 .subrelay .record-zone [data-field=schedulable] .record-value { display: flex; align-items: center }
 .subrelay .window-track > div > div { border-radius: inherit }
@@ -339,20 +326,135 @@ html.subrelay body button.select-trigger-error { border-color: var(--danger) }
 .subrelay [data-field=usage] button { min-height: 24px; padding-inline: 4px }
 @container records (max-width: 910px) {
   .subrelay .record-main { grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start }
-  .subrelay [data-layout=accounts] .record-main, .subrelay [data-layout=proxies] .record-main {
+  .subrelay [data-layout=proxies] .record-main {
     grid-template-columns: 16px minmax(0,1fr) minmax(0,1.15fr);
   }
   .subrelay [data-layout=groups] .record-main { grid-template-columns: minmax(0,1.3fr) minmax(0,.75fr) minmax(0,1fr) minmax(0,1.5fr) }
-  .subrelay [data-layout=accounts] .record-main { row-gap: 6px }
   .subrelay .record-check { grid-row: span 2; align-self: start }
-  .subrelay [data-layout=accounts] .zone-1 { grid-column: 2; grid-row: 2; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px 14px }
-  .subrelay [data-layout=accounts] .zone-2 { grid-column: 3; grid-row: 1 }
-  .subrelay [data-layout=accounts] .zone-3 { grid-column: 3; grid-row: 2; align-self: end }
   .subrelay .record-zone [data-field=actions] .record-value > div { justify-content: start; gap: 8px }
   .subrelay .record-zone [data-field=actions] button { flex-direction: row; padding-inline: 7px }
 }
 @container records (max-width: 570px) {
   .subrelay .mac-records .mac-record .record-main { display: flex; flex-direction: column; align-items: stretch }
+}
+/* 账号池表头和虚拟行共享一套网格，滚动条出现时仍能对齐。窄窗口先收起装饰图标，
+   保留状态、并发、两条额度和开关，避免必须展开才能确认负载。 */
+.subrelay [data-layout=accounts] {
+  --pool-columns: 16px minmax(0,1.5fr) minmax(136px,.72fr) minmax(180px,1fr) 84px 36px;
+  --pool-gap: clamp(11px,1.6cqi,25px);
+  --pool-warning: #a45208;
+}
+.subrelay.dark [data-layout=accounts] { --pool-warning: #ffbc74 }
+.subrelay [data-layout=accounts] .record-toolbar { padding: 0; row-gap: 0; background: var(--pane) }
+.subrelay .pool-tabs { display: flex; gap: clamp(15px,2.1cqi,32px); padding-left: 18px; align-items: stretch }
+.subrelay .pool-tabs button {
+  min-height: 50px; display: flex; align-items: center; gap: 6px;
+  font-size: .8125rem; font-weight: 550; transition: color .16s, scale .16s;
+}
+.subrelay .pool-tabs button:active { scale: .96 }
+.subrelay .pool-tabs button:hover, .subrelay .pool-tabs [aria-pressed=true] { color: var(--accent) }
+.subrelay .pool-tabs [aria-pressed=true] { box-shadow: inset 0 -2px var(--accent) }
+.subrelay .pool-tabs button span { border-radius: 7px; background: var(--tint); padding: 1px 6px; font-size: .75rem }
+.subrelay [data-layout=accounts] .record-toolbar > .record-expand-page { margin-left: auto; color: var(--secondary) }
+.subrelay [data-layout=accounts] .record-expand-page + .record-sort { margin-left: 0 }
+.subrelay [data-layout=accounts] .record-sort { padding-right: 14px }
+.subrelay [data-layout=accounts] :is(.record-heading,.record-main) {
+  display: grid; grid-template-columns: var(--pool-columns); gap: var(--pool-gap);
+  align-items: center; padding-inline: 18px;
+}
+.subrelay .record-heading {
+  flex-basis: 100%; min-height: 38px; border-top: 1px solid var(--line);
+  background: var(--hover); font-weight: 550;
+}
+.subrelay [data-layout=accounts] .record-main { min-height: 88px; padding-block: 11px }
+.subrelay [data-layout=accounts] .record-check { grid-row: auto; align-self: center }
+.subrelay .pool-expandable { cursor: pointer }
+.subrelay .pool-expandable[data-expanded=true] { background: var(--hover) }
+.subrelay [data-layout=accounts] .zone-0 { flex-direction: row; align-items: center }
+.subrelay [data-layout=accounts] .zone-0 [data-field=name] { flex: 1 1 auto }
+.subrelay [data-layout=accounts] .zone-0 .record-more {
+  flex: none; width: 24px; height: 32px; justify-content: center; color: var(--secondary);
+}
+.subrelay [data-layout=accounts] .record-more:hover { color: var(--accent); background: var(--tint); border-radius: 8px }
+.subrelay .pool-identity { display: flex; gap: 11px; align-items: center; min-width: 0 }
+.subrelay .pool-platform {
+  border: 1px solid var(--line); background: var(--hover); color: var(--ink);
+  border-radius: 12px; flex: none; width: 38px; height: 38px; display: grid; place-items: center;
+}
+.subrelay .pool-platform svg { width: 21px; height: 21px }
+.subrelay .pool-meta { color: var(--secondary); font-size: .75rem; overflow-wrap: anywhere }
+.subrelay .pool-meta > span + span::before { content: '·'; margin: 0 9px }
+.subrelay .pool-meta:empty { display: none }
+.subrelay [data-layout=accounts] .record-details { border-top: 1px solid var(--line) }
+.subrelay [data-layout=accounts] .record-zone .record-caption,
+.subrelay [data-layout=accounts] [data-control=switch]::after { display: none }
+.subrelay [data-layout=accounts] [data-field=schedulable] .record-value { justify-content: center }
+.subrelay [data-layout=accounts] [data-field=actions] button { color: var(--secondary); border-radius: 10px }
+.subrelay [data-layout=accounts] [data-field=actions] button:hover { color: var(--accent); background: var(--tint) }
+.subrelay .pool-concurrency { font-size: .75rem; color: var(--secondary); white-space: nowrap }
+.subrelay .pool-concurrency b { font-weight: 500; margin-left: 4px }
+.subrelay .pool-concurrency.full b { color: var(--danger); font-weight: 650 }
+.subrelay [data-layout=accounts] [data-field=status] .badge {
+  display: inline-flex; align-items: center; gap: 7px; background: transparent; border: 0;
+  padding: 0; color: var(--ink); font-size: .8125rem; line-height: 19px; white-space: normal;
+}
+.subrelay [data-layout=accounts] [data-field=status] .badge::before {
+  content: ''; flex: none; width: 7px; height: 7px; border-radius: 50%; background: #10b887;
+}
+.subrelay [data-layout=accounts] [data-field=status] .badge-gray { color: var(--secondary) }
+.subrelay [data-layout=accounts] [data-field=status] .badge-gray::before { background: #96a4ba }
+.subrelay [data-layout=accounts] [data-field=status] .badge-warning { color: var(--pool-warning) }
+.subrelay [data-layout=accounts] [data-field=status] .badge-warning::before { background: #ed922d }
+.subrelay [data-layout=accounts] [data-field=status] .badge-danger { color: var(--danger) }
+.subrelay [data-layout=accounts] [data-field=status] .badge-danger::before { background: var(--danger) }
+.subrelay [data-layout=accounts] [data-field=status] .flex-col:has(> .badge) {
+  flex-flow: row wrap; gap: 3px 9px; justify-content: start;
+}
+/* 仅收起明细样式。采集组件及其查询状态保持挂载，开合时不新增上游请求。 */
+.subrelay [data-layout=accounts] .record-main[data-expanded=false] :is(.window-stats,.usage-extra,.capacity-extra,.rate-code,.window-track > span.text-right + span) { display: none }
+.subrelay [data-layout=accounts] .window-track > span:first-child { background: none; padding-inline: 0; color: var(--secondary); text-align: left; min-width: 21px }
+.subrelay [data-layout=accounts] .window-track > div { height: 6px }
+.subrelay [data-layout=accounts] .window-track > div > .bg-green-500 { background: #5376ed }
+.subrelay [data-layout=accounts] .window-track > div > .bg-red-500 { background: #ee922d }
+.subrelay [data-layout=accounts] .window-track > .text-red-600 { color: var(--pool-warning) }
+.subrelay [data-layout=accounts] .window-meter:last-child,
+.subrelay [data-layout=accounts] [data-expanded=false] .window-meter { margin-bottom: 0 }
+.subrelay [data-layout=accounts] .record-details { margin: 0; border-radius: 0; padding: 16px 20px 20px 50px; background: var(--hover); grid-template-columns: repeat(auto-fit,minmax(min(143px,100%),1fr)) }
+.subrelay .record-details [data-field=priority] button { opacity: 1 }
+@container records (max-width: 920px) {
+  .subrelay [data-layout=accounts] :is(.record-heading,.record-main) {
+    grid-template-columns: 16px minmax(0,1.5fr) minmax(122px,.72fr) minmax(164px,1fr) 70px 34px;
+    padding-inline: 14px; column-gap: 10px;
+  }
+  .subrelay .pool-platform { display: none }
+}
+/* 把完整用量放在同一行的下方，让请求、成本与重置时间横向对齐。
+   不复制进度组件，展开和折叠过程中保留正在进行的查询。 */
+@container records (min-width: 691px) {
+  .subrelay [data-layout=accounts] .record-main[data-expanded=true] { row-gap: 12px }
+  .subrelay [data-layout=accounts] [data-expanded=true] .zone-2:not(:empty) {
+    grid-area: 2/2/3/-1; padding-block: 12px 2px; border-top: 1px solid var(--line);
+  }
+  .subrelay [data-layout=accounts] [data-expanded=true] .zone-3 { grid-area: 1/5 }
+  .subrelay [data-layout=accounts] [data-expanded=true] .zone-4 { grid-area: 1/6 }
+  .subrelay [data-layout=accounts] [data-expanded=true] .window-meter {
+    display: grid; grid-template-columns: minmax(248px, 40%) 1fr; gap: 20px; align-items: center;
+  }
+  .subrelay [data-layout=accounts] [data-expanded=true] .window-track { grid-area: 1/1 }
+  .subrelay [data-layout=accounts] [data-expanded=true] .window-stats { grid-area: 1/2; margin: 0 }
+  .subrelay [data-layout=accounts] [data-expanded=true] .window-stats > div { font-size: .75rem; gap: 4px 15px }
+}
+@container records (max-width: 690px) {
+  .subrelay [data-layout=accounts] .record-heading { display: flex }
+  .subrelay [data-layout=accounts] .record-heading > span:not(:first-of-type) { display: none }
+  .subrelay [data-layout=accounts] .mac-record .record-main {
+    display: grid; grid-template-columns: 16px minmax(0,1fr) 70px 34px; row-gap: 9px;
+  }
+  .subrelay [data-layout=accounts] .zone-0 { grid-area: 1/2/2/4 }
+  .subrelay [data-layout=accounts] .zone-1 { grid-area: 2/2 }
+  .subrelay [data-layout=accounts] .zone-2 { grid-area: 3/2/4/5 }
+  .subrelay [data-layout=accounts] .zone-3 { grid-area: 2/3/3/5 }
+  .subrelay [data-layout=accounts] .zone-4 { grid-area: 1/4 }
 }
 @media (max-width: 1150px) {
   .subrelay .relay-filter-fields { grid-template-columns: repeat(3,minmax(0,1fr)) }

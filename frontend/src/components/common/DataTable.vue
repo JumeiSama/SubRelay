@@ -2,10 +2,14 @@
   <!-- Mac 用同一组插槽重排字段，保留现有的权限、选择、虚拟滚动和服务端排序逻辑。 -->
   <div v-if="records" ref="tableWrapperRef" class="table-wrapper mac-records" :data-layout="desktopLayout">
     <div class="record-toolbar" v-if="$slots['header-select'] || $slots['record-tools'] || sortOptions.length">
-      <label v-if="$slots['header-select']" class="record-select">
+      <label v-if="$slots['header-select'] && !$slots['record-heading']" class="record-select">
         <slot name="header-select" />{{ t('common.selectAll') }}
       </label>
       <slot name="record-tools" />
+      <button v-if="$slots['record-heading'] && visibleRowKeys.length && canExpand" type="button"
+        class="record-expand-page" @click="togglePage">
+        {{ t(pageExpanded ? 'admin.accounts.collapsePage' : 'admin.accounts.expandPage') }}
+      </button>
       <div class="record-sort" v-if="sortOptions.length">
         <label>
           {{ t('common.recordSort') }}
@@ -20,6 +24,12 @@
           {{ sortOrder === 'asc' ? '↑' : '↓' }}
         </button>
       </div>
+      <div v-if="$slots['record-heading']" class="record-heading">
+        <label class="record-select" :title="t('common.selectAll')">
+          <slot name="header-select" /><span class="sr-only">{{ t('common.selectAll') }}</span>
+        </label>
+        <slot name="record-heading" />
+      </div>
     </div>
     <p v-if="loading" role="status" class="record-empty">{{ t('common.loading') }}</p>
     <div v-else-if="!sortedData.length" class="record-empty">
@@ -32,7 +42,10 @@
         :ref="item.measure ? measureElement : undefined"
         class="mac-record" :class="{ 'cursor-pointer': clickableRows }"
         @click="clickableRows && emit('rowClick', item.row)">
-        <div class="record-main">
+        <div class="record-main"
+          :data-expanded="expandedRecords.has(resolveRowKey(item.row, item.index))"
+          :class="{ 'pool-expandable': desktopLayout === 'accounts' && canExpand }"
+          @click="onRecordClick($event, resolveRowKey(item.row, item.index))">
           <label v-if="$slots['cell-select']" class="record-check" @click.stop>
             <slot name="cell-select" :row="item.row" />
             <span class="sr-only">{{ t('common.recordSelect') }} · {{ item.row.name }}</span>
@@ -46,10 +59,11 @@
                 </slot>
               </div>
             </div>
-            <button v-if="section === 0 && records.details.length" type="button" class="record-more"
+            <button v-if="section === 0 && canExpand" type="button" class="record-more"
               :aria-expanded="expandedRecords.has(resolveRowKey(item.row, item.index))"
               @click.stop="toggleRecord(resolveRowKey(item.row, item.index))">
-              <Icon name="chevronRight" size="xs" />{{ t('common.recordDetails') }}
+              <Icon name="chevronRight" size="xs" />
+              <span :class="{ 'sr-only': desktopLayout === 'accounts' }">{{ t('common.recordDetails') }}{{ desktopLayout === 'accounts' ? ' · ' + item.row.name : '' }}</span>
             </button>
             <button v-if="section === 3 && clickableRows" class="record-more"
               @click.stop="emit('rowClick', item.row)">{{ t('common.recordOpen') }}</button>
@@ -797,6 +811,27 @@ const selectedKeySet = computed(() => new Set(props.selectedKeys))
 const visibleRowKeys = computed(() =>
   (sortedData.value ?? []).map((row, index) => resolveRowKey(row, index))
 )
+// 本页包含虚拟滚动暂未挂载的记录。按稳定键展开，不误改其他页的展开状态。
+const canExpand = computed(() => !!records.value?.details.length ||
+  (props.desktopLayout === 'accounts' && props.columns.some(c => ['usage', 'capacity', 'status'].includes(c.key))))
+const pageExpanded = computed(() => visibleRowKeys.value.every(key => expandedRecords.value.has(key)))
+function togglePage() {
+  const collapse = pageExpanded.value
+  for (const key of visibleRowKeys.value) {
+    if (collapse) expandedRecords.value.delete(key)
+    else expandedRecords.value.add(key)
+  }
+}
+
+function onRecordClick(event: MouseEvent, key: string | number) {
+  if (props.desktopLayout !== 'accounts' || !canExpand.value) return
+  // 滑动开关、复制邮箱和内嵌操作都有自己的交互，不应同时切换详情。
+  if (!(event.target instanceof Element) ||
+    event.target.closest('a,button,label,input,select,textarea,[role="button"],[data-control],.cursor-help') ||
+    window.getSelection()?.type === 'Range') return
+  toggleRecord(key)
+}
+
 const allVisibleSelected = computed(() =>
   visibleRowKeys.value.length > 0
   && visibleRowKeys.value.every((key) => selectedKeySet.value.has(key))
