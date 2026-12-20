@@ -4,11 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/Wei-Shaw/sub2api/internal/service"
 	"net"
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/Wei-Shaw/sub2api/internal/service"
 )
 
 // 同名节点跨更新复用端口。订阅无法通过全局规则或 direct 类型放行流量。
@@ -219,4 +220,43 @@ func TestDesktopMihomoListeners(t *testing.T) {
 		t.Fatal(err)
 	}
 	ln.Close()
+}
+
+// 多选跨多次筛选后可能包含重复项、已启用节点和仍被引用的端口。
+// 验证批处理始终操作副本，且只回收所选订阅中可以安全释放的端口。
+func TestDesktopMihomoBatchSelection(t *testing.T) {
+	id := 1
+	const data = "proxies: [{name: A, type: http}, {name: B, type: http}, {name: C, type: http}]"
+	f := subscription{ID: id, YAML: data}
+	other := subscription{ID: 2, YAML: data}
+	s := feedState{Manual: true, Feeds: []subscription{f, other}, Ports: map[string]int{
+		f.key("B"): 31002, other.key("A"): 31003,
+	}}
+	if _, _, err := makeConfig(&s); err != nil {
+		t.Fatal(err)
+	}
+	for _, names := range [][]string{nil, {}, {"A", "missing"}, make([]string, 501)} {
+		for _, action := range []string{"enable", "disable"} {
+			if _, err := s.change(feedRequest{ID: &id, Action: action, Nodes: names}); err == nil {
+				t.Fatalf("accepted invalid %s request", action)
+			}
+		}
+	}
+	req := feedRequest{ID: &id, Action: "enable", Nodes: []string{"A", "B", "C", "A"}}
+	next, err := s.change(req)
+	if err != nil || len(next.Ports) != 4 || next.Ports[f.key("A")] == next.Ports[f.key("C")] ||
+		next.Ports[f.key("B")] != 31002 || len(s.Ports) != 2 {
+		t.Fatalf("unexpected allocation %v, %v", next.Ports, err)
+	}
+	req.Action = "disable"
+	req.Nodes = []string{"A", "B"}
+	off, err := next.change(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if changed, err := off.reclaim(recycleFixture{}); err != nil || !changed ||
+		len(off.Ports) != 3 || off.Ports[f.key("A")] != 0 || off.Ports[f.key("B")] != 31002 ||
+		off.Ports[other.key("A")] != 31003 || len(next.Ports) != 4 {
+		t.Fatalf("unexpected reclamation %v, %v", off.Ports, err)
+	}
 }

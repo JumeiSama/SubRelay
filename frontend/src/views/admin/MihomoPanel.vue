@@ -14,25 +14,51 @@
         <p v-if="feed.error" class="text-red-500">{{ feed.error }}</p>
       </div>
       <button class="btn btn-secondary" :disabled="busy" :aria-expanded="expanded === feed.id"
-        @click="expanded = expanded === feed.id ? undefined : feed.id; query = ''">
+        @click="expand(expanded === feed.id ? undefined : feed.id)">
         {{ expanded === feed.id ? '收起节点' : '选择节点' }} · 已启用 {{ feed.nodes.filter(n => n.port).length }}
       </button>
       <button class="btn btn-secondary" :disabled="busy" @click="sync('refresh', feed.id)">{{ feed.auto ? '更新' : '重新加载' }}</button>
       <button class="btn btn-secondary" :disabled="busy" @click="edit(feed)">更换来源</button>
       <button class="text-red-500" :disabled="busy" @click="remove(feed)">删除</button>
       <div v-if="expanded === feed.id" class="w-full">
-        <input v-model.trim="query" class="input mb-2 w-full" type="search" placeholder="搜索节点名称" aria-label="搜索节点名称" />
-        <div class="max-h-72 overflow-y-auto">
-          <div v-for="node in feed.nodes.filter(n => n.name.toLowerCase().includes(query.toLowerCase()))"
-            :key="node.name" class="flex items-center gap-3 py-1">
-            <span class="mr-auto break-all">{{ node.name }}</span>
-            <span v-if="node.port" class="font-mono">127.0.0.1:{{ node.port }}</span>
-            <button :class="node.port ? 'btn btn-secondary' : 'btn btn-primary'" :disabled="busy"
-              @click="sync(node.port ? 'disable' : 'enable', feed.id, node.name)">
-              {{ node.port ? '停用' : '启用' }}
-            </button>
-          </div>
+        <div class="mb-2 flex flex-wrap gap-2">
+          <input v-model.trim="query" class="input min-w-40 flex-1" type="search"
+            placeholder="搜索节点名称" aria-label="搜索节点名称" />
+          <select v-model="filter" class="input w-auto" aria-label="筛选节点状态">
+            <option value="all">全部状态</option>
+            <option value="on">已启用</option>
+            <option value="off">未启用</option>
+          </select>
         </div>
+        <div class="flex flex-wrap items-center gap-3 border-b border-gray-200 py-2 dark:border-gray-700">
+          <label class="flex items-center gap-2">
+            <input type="checkbox" :checked="visible.length > 0 && visibleSelected === visible.length"
+              :indeterminate="visibleSelected > 0 && visibleSelected < visible.length"
+              :disabled="busy || !visible.length" @change="toggleVisible" />
+            全选结果 ({{ visible.length }})
+          </label>
+          <span class="text-gray-500" aria-live="polite">
+            已选 {{ selected.size }}<template v-if="selected.size > visibleSelected">（含筛选外 {{ selected.size - visibleSelected }}）</template>
+          </span>
+          <button class="mr-auto text-primary-600 disabled:opacity-50" :disabled="busy || !selected.size"
+            @click="selected.clear()">清空选择</button>
+          <button class="btn btn-primary" :disabled="busy || !toEnable.length"
+            @click="sync('enable', feed.id, toEnable)">批量启用 ({{ toEnable.length }})</button>
+          <button class="btn btn-secondary" :disabled="busy || !toDisable.length"
+            @click="sync('disable', feed.id, toDisable)">批量停用 ({{ toDisable.length }})</button>
+        </div>
+        <div class="max-h-72 overflow-y-auto">
+          <p v-if="!visible.length" class="py-4 text-center text-gray-500">没有匹配的节点</p>
+          <label v-for="node in visible" :key="node.name"
+            class="flex cursor-pointer items-center gap-3 rounded px-1 py-2 hover:bg-gray-50 dark:hover:bg-gray-800"
+            :class="{ 'bg-primary-50 dark:bg-primary-900/20': selected.has(node.name) }">
+            <input v-model="selected" type="checkbox" :value="node.name" :disabled="busy" />
+            <span class="mr-auto break-all">{{ node.name }}</span>
+            <span v-if="node.port" class="font-mono text-green-600">127.0.0.1:{{ node.port }}</span>
+            <span v-else class="shrink-0 text-gray-500">未启用</span>
+          </label>
+        </div>
+        <p v-if="notice" role="status" class="mt-2 max-h-24 overflow-y-auto break-all text-sm">{{ notice }}</p>
       </div>
     </div>
     <div v-if="open" class="mt-3 space-y-3">
@@ -47,12 +73,12 @@
         <button class="btn btn-secondary" :disabled="busy" @click="close">取消</button>
       </div>
     </div>
-    <p class="mt-2 text-xs text-gray-500">点击「选择节点」，仅启用的节点分配本机端口。停用前请先解除绑定。编辑账号时，选择 M · 开头的代理即可固定出口。应用变更会短暂重启内核。</p>
+    <p class="mt-2 text-xs text-gray-500">切换筛选会保留勾选。每批变更最多重启一次内核，停用时跳过已绑定的节点。</p>
     <p v-if="error" class="mt-2 text-sm text-red-500">{{ error }}</p>
   </section>
 </template>
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { apiClient } from '@/api/client'
 type Feed = { nodes: {name: string; port: number}[]; id: number; name: string; count: number; auto: boolean; updated: string; error: string }
 type Status = { running: boolean; status: string; feeds: Feed[]; error?: string }
@@ -63,6 +89,36 @@ const name = ref('')
 const id = ref<number>()
 const expanded = ref<number>()
 const query = ref('')
+const filter = ref<'all' | 'on' | 'off'>('all')
+const selected = ref(new Set<string>())
+const notice = ref('')
+const nodes = computed(() => state.value?.feeds.find(feed => feed.id === expanded.value)?.nodes ?? [])
+const visible = computed(() => {
+  const keyword = query.value.toLowerCase()
+  return nodes.value.filter(node => node.name.toLowerCase().includes(keyword)
+    && (filter.value === 'all' || Boolean(node.port) === (filter.value === 'on')))
+})
+const visibleSelected = computed(() => visible.value.filter(node => selected.value.has(node.name)).length)
+// 操作范围取整个订阅的勾选，允许分几次搜索凑齐一批。按钮显示实际会变化的数量。
+const chosen = computed(() => nodes.value.filter(node => selected.value.has(node.name)))
+const toEnable = computed(() => chosen.value.filter(node => !node.port).map(node => node.name))
+const toDisable = computed(() => chosen.value.filter(node => node.port).map(node => node.name))
+function toggleVisible() {
+  const all = visibleSelected.value === visible.value.length
+  for (const node of visible.value) {
+    if (all) selected.value.delete(node.name)
+    else selected.value.add(node.name)
+  }
+}
+function expand(target?: number) {
+  // 不同来源可有同名节点，切换后不能沿用原来的选择。
+  expanded.value = target
+  query.value = ''
+  filter.value = 'all'
+  selected.value.clear()
+  notice.value = ''
+  error.value = ''
+}
 const busy = ref(false)
 const open = ref(false)
 const error = ref('')
@@ -87,20 +143,32 @@ function remove(feed: Feed) {
     void sync('delete', feed.id)
   }
 }
-async function sync(action: string, target?: number, node?: string) {
+async function sync(action: string, target?: number, batch?: string[]) {
+  if (busy.value) return
+  notice.value = ''
   busy.value = true
   error.value = ''
   const value = source.value.trim()
   try {
     const input = action === 'add' || action === 'replace'
       ? { name: name.value, ...(/^https?:/i.test(value) ? { url: value } : { yaml: value }) } : {}
-    state.value = (await apiClient.post<Status>(path, { action, id: target, node, ...input }, { timeout: 60000 })).data
-    if (state.value.error) error.value = state.value.error
-    else {
-      // 导入完成后直接显示节点，避免用户误以为空代理表表示导入失败。
-      if (action === 'add') {
-        expanded.value = state.value.feeds.at(-1)?.id
-        query.value = ''
+    state.value = (await apiClient.post<Status>(path, { action, id: target, nodes: batch, ...input }, { timeout: 60000 })).data
+    // 以服务端返回的端口为准。后台订阅更新可能移除节点，被引用的节点也可能无法停用。
+    const current = new Set(nodes.value.map(node => node.name))
+    selected.value = new Set([...selected.value].filter(node => current.has(node)))
+    if (state.value.error) {
+      error.value = state.value.error
+    } else {
+      if (batch) {
+        const enabled = new Set(nodes.value.filter(node => node.port).map(node => node.name))
+        const retained = action === 'disable' ? batch.filter(name => enabled.has(name)) : []
+        selected.value = new Set(retained)
+        notice.value = action === 'enable' ? `已启用 ${batch.length} 个节点` : `已停用 ${batch.length - retained.length} 个节点`
+        if (retained.length) notice.value += `，以下节点仍有引用，请先解绑：${retained.join('、')}`
+      } else if (action === 'add') {
+        expand(state.value.feeds.at(-1)?.id)
+      } else if (target === expanded.value) {
+        expand(action === 'delete' ? undefined : target)
       }
       if (action === 'add' || action === 'replace') close()
       emit('changed')

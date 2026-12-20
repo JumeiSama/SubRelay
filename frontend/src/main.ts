@@ -3,6 +3,8 @@ import { createPinia } from 'pinia'
 import App from './App.vue'
 import router from './router'
 import i18n, { initI18n } from './i18n'
+import { isDesktop } from '@/desktop'
+import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
 import { updateFavicon } from '@/utils/branding'
 import { isIOSDevice } from '@/utils/device'
@@ -51,6 +53,21 @@ async function bootstrap() {
   updateFavicon(appStore.siteLogo)
 
   await initI18n()
+
+  // 首次导航前读取本机数据归属，防止旧登录页闪现或未授权浏览器循环跳转。
+  if (isDesktop) {
+    const auth = useAuthStore()
+    auth.checkAuth()
+    try {
+      const owner = await auth.refreshUser()
+      if (owner.role !== 'admin') throw new Error('Invalid local owner')
+    } catch {
+      document.getElementById('app')!.textContent = auth.token
+        ? '无法连接本机服务，请按 ⌘R 重试。'
+        : '请从 SubRelay 应用打开控制台。'
+      return
+    }
+  }
 
   app.use(router)
   app.use(i18n)

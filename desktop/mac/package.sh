@@ -5,7 +5,7 @@ export MACOSX_DEPLOYMENT_TARGET=13.0
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 # 发布目录按构建号隔离，文件名保持稳定，官网的 releases/latest 链接无需跟随构建号改写。
-out=work/release-8
+out=work/release-9
 mkdir -p "$out"
 dmg=SubRelay-0.2.30-macOS-arm64.dmg
 A="$stage/SubRelay.app"
@@ -21,7 +21,7 @@ cat >"$C/Info.plist" <<PLIST
 <key>CFBundleName</key><string>SubRelay</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleIconFile</key><string>SubRelay.icns</string>
-<key>CFBundleVersion</key><string>8</string>
+<key>CFBundleVersion</key><string>9</string>
 <key>CFBundleShortVersionString</key><string>0.2.30</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
 </dict></plist>

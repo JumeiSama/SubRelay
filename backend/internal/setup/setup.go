@@ -434,16 +434,23 @@ func bootstrapAdminUser(ctx context.Context, db *sql.DB, cfg *SetupConfig) (bool
 		return false, decision.reason, nil
 	}
 
-	emailGenerated, passwordGenerated, err := prepareAdminCredentials(&cfg.Admin)
-	if err != nil {
-		return false, "", err
-	}
-	if emailGenerated {
-		fmt.Printf("Generated admin email (login username): %s\n", cfg.Admin.Email)
-	}
-	if passwordGenerated {
-		fmt.Printf("Generated admin password (one-time): %s\n", cfg.Admin.Password)
-		fmt.Println("IMPORTANT: Save this password! It will not be shown again.")
+	// 新桌面库只需要一个不可登录的数据归属记录。无效的密码哈希不会
+	// 通过密码校验，也无需生成或打印初始密码。旧数据库由上方判断原样保留。
+	desktop := os.Getenv("SUBRELAY_DESKTOP") == "1"
+	if desktop {
+		cfg.Admin.Email = "local@subrelay.invalid"
+	} else {
+		emailGenerated, passwordGenerated, err := prepareAdminCredentials(&cfg.Admin)
+		if err != nil {
+			return false, "", err
+		}
+		if emailGenerated {
+			fmt.Printf("Generated admin email (login username): %s\n", cfg.Admin.Email)
+		}
+		if passwordGenerated {
+			fmt.Printf("Generated admin password (one-time): %s\n", cfg.Admin.Password)
+			fmt.Println("IMPORTANT: Save this password! It will not be shown again.")
+		}
 	}
 
 	admin := &service.User{
@@ -456,11 +463,13 @@ func bootstrapAdminUser(ctx context.Context, db *sql.DB, cfg *SetupConfig) (bool
 		UpdatedAt:   time.Now(),
 	}
 
-	if err := admin.SetPassword(cfg.Admin.Password); err != nil {
+	if desktop {
+		admin.PasswordHash = "!"
+	} else if err := admin.SetPassword(cfg.Admin.Password); err != nil {
 		return false, "", err
 	}
 
-	_, err = db.ExecContext(
+	_, err := db.ExecContext(
 		ctx,
 		`INSERT INTO users (email, password_hash, role, balance, concurrency, status, created_at, updated_at)
 		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,

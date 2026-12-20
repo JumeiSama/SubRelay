@@ -78,6 +78,7 @@
           type="button"
           class="btn btn-secondary"
           :disabled="complianceStore.submitting"
+          v-if="!isDesktop"
           @click="logout"
         >
           {{ t('adminCompliance.logout') }}
@@ -97,6 +98,7 @@
 </template>
 
 <script setup lang="ts">
+import { isDesktop } from '@/desktop'
 import { computed, ref, watch } from 'vue'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'

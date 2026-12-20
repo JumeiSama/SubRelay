@@ -36,7 +36,7 @@ type feedState struct {
 	Next  int
 	// 旧版本为所有节点分配端口。首次升级仅保留数据库仍有引用的出口。
 	Manual  bool
-	disable string
+	disable map[string]bool
 	// 旧版单订阅字段仅用于首次迁移。
 
 	URL      string
@@ -224,7 +224,7 @@ func (s *feedState) reclaim(svc service.AdminService) (bool, error) {
 	}
 	candidates := []int{}
 	for key, port := range s.Ports {
-		if (s.disable == "" && (!s.Manual || !live[key])) || key == s.disable {
+		if (len(s.disable) == 0 && (!s.Manual || !live[key])) || s.disable[key] {
 			candidates = append(candidates, port)
 		}
 	}
@@ -239,8 +239,8 @@ func (s *feedState) reclaim(svc service.AdminService) (bool, error) {
 	if err != nil {
 		return false, errors.New("无法检查代理引用")
 	}
-	if s.disable != "" && !free[s.Ports[s.disable]] {
-		return false, errors.New("该节点仍被账号或备用代理引用，请先解除绑定再停用")
+	if len(s.disable) > 0 && len(free) == 0 {
+		return false, errors.New("所选节点仍被账号或备用代理引用，请先解除绑定再停用")
 	}
 	if len(free) == 0 {
 		return false, nil
@@ -268,7 +268,7 @@ func (e *engine) apply(s feedState, svc service.AdminService) error {
 		return err
 	}
 	s.Manual = true
-	s.disable = ""
+	s.disable = nil
 	if changed {
 		cfg, n, err = makeConfig(&s)
 		if err != nil {
@@ -374,13 +374,17 @@ func (e *engine) apply(s feedState, svc service.AdminService) error {
 			return errors.New("代理入库失败，请检查端口冲突")
 		}
 	}
-	e.status = fmt.Sprintf("%d 个已启用 · %d 个已移除并阻断", n, len(s.Ports)-n)
+	e.status = fmt.Sprintf("已启用 %d 个节点", n)
+	if blocked := len(s.Ports) - n; blocked > 0 {
+		e.status += fmt.Sprintf(" · 已阻断 %d 个失效节点", blocked)
+	}
 	return nil
 }
 
 type feedRequest struct {
 	Action, URL, YAML, Name, Node string
 	ID                            *int
+	Nodes                         []string
 }
 
 // 修改副本后再生成完整配置。某个订阅下载或解析失败时，其余订阅与上次成功配置不变。
@@ -417,41 +421,65 @@ func (s feedState) change(req feedRequest) (feedState, error) {
 	f := &s.Feeds[idx]
 	switch req.Action {
 	case "enable", "disable":
-		// 只接受已解析的节点名称，避免过期页面为已移除的节点分配端口。
+		// 兼容旧客户端的单节点请求。整批先校验再分配，订阅在搜索后更新时
+		// 不能只应用一部分过期选择，也不能把同名节点误选到其他来源。
+		names := req.Nodes
+		if names == nil && req.Node != "" {
+			names = []string{req.Node}
+		}
+		if len(names) == 0 || len(names) > 500 || (req.Nodes != nil && req.Node != "") {
+			return s, errors.New("请在同一订阅中选择 1–500 个节点")
+		}
+		available := make(map[string]bool, len(f.nodes))
 		for _, name := range f.nodes {
-			if name != req.Node {
+			available[name] = true
+		}
+		for _, name := range names {
+			if !available[name] {
+				return s, errors.New("未找到节点，请刷新页面")
+			}
+		}
+		if req.Action == "disable" {
+			// 一次 SQL 同时检查所有引用，仍被占用的端口留在结果中供界面提示。
+			s.disable = make(map[string]bool)
+			for _, name := range names {
+				if key := f.key(name); ports[key] != 0 {
+					s.disable[key] = true
+				}
+			}
+			return s, nil
+		}
+
+		// 整批共享一个递增游标，每个候选端口最多探测一次。失效但仍有
+		// 绑定的出口也在 used 中，不能将其端口复用给新节点。
+		used := make(map[int]bool, len(ports))
+		for _, port := range ports {
+			used[port] = true
+		}
+		next := 31000
+		for _, name := range names {
+			key := f.key(name)
+			if ports[key] != 0 {
 				continue
 			}
-			key := f.key(name)
-			if req.Action == "disable" {
-				if ports[key] != 0 {
-					s.disable = key
-				}
-				return s, nil
-			}
-			if ports[key] != 0 {
-				return s, nil
-			}
-			used := map[int]bool{}
-			for _, port := range ports {
-				used[port] = true
-			}
-			// 已移除但仍有引用的端口也在表中，不能分配给新出口。
-			for port := 31000; port < 33000; port++ {
+			for next < 33000 {
+				port := next
+				next++
 				if used[port] {
 					continue
 				}
 				ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))
-				if err != nil {
-					continue
+				if err == nil {
+					ln.Close()
+					ports[key] = port
+					break
 				}
-				ln.Close()
-				ports[key] = port
-				return s, nil
 			}
-			return s, errors.New("没有可用的本机代理端口")
+			if ports[key] == 0 {
+				return s, errors.New("没有可用的本机代理端口")
+			}
 		}
-		return s, errors.New("未找到节点，请刷新页面")
+		return s, nil
 	case "delete":
 		s.Feeds = append(s.Feeds[:idx], s.Feeds[idx+1:]...)
 		return s, nil
@@ -478,6 +506,10 @@ func (s feedState) change(req feedRequest) (feedState, error) {
 func (h *ProxyHandler) syncFeed(req feedRequest) string {
 	s, err := core.feedState.change(req)
 	if err == nil {
+		// 勾选中可能包含已处于目标状态的节点，重复提交不应打断现有连接。
+		if (req.Action == "enable" || req.Action == "disable") && len(s.disable) == 0 && len(s.Ports) == len(core.Ports) {
+			return ""
+		}
 		err = core.apply(s, h.adminService)
 	}
 	if req.ID != nil && req.Action != "enable" && req.Action != "disable" {

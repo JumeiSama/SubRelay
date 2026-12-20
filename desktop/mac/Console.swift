@@ -44,10 +44,19 @@ final class Console: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDel
         NSApp.activate(ignoringOtherApps: true)
     }
 
-    func connect(port: Int) {
+    func connect(port: Int, session: String) {
         guard let url = URL(string: "http://127.0.0.1:\(port)/admin/accounts") else { return }
         origin = url
-        window.subtitle = "本机 · 127.0.0.1:\(port)"
+        // 仅在本次服务的顶层控制台中提供临时凭据。刷新会重新注入，不写入
+        // URL、页面资源或持久存储，其他浏览器即使知道端口也不能管理本机数据。
+        let script = """
+        if (location.origin === 'http://127.0.0.1:\(port)') {
+            Object.defineProperty(window, '__SUBRELAY_SESSION__', { value: '\(session)' })
+        }
+        """
+        web.configuration.userContentController.addUserScript(
+            WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true)
+        )
         window.contentView = web
         web.load(URLRequest(url: url))
     }

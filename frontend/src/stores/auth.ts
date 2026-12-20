@@ -3,7 +3,7 @@
  * Manages user authentication state, login/logout, token refresh, and token persistence
  */
 
-import { isDesktop } from '@/desktop'
+import { isDesktop, panelToken } from '@/desktop'
 import { defineStore } from 'pinia'
 import { ref, computed, readonly } from 'vue'
 import { authAPI, isTotp2FARequired, passkeyAPI, type LoginResponse } from '@/api'
@@ -108,6 +108,12 @@ export const useAuthStore = defineStore('auth', () => {
    * Also starts auto-refresh and immediately fetches latest user data
    */
   function checkAuth(): void {
+    if (isDesktop) {
+      // 升级后清除旧登录缓存，启动时只从原生窗口取得会话，不再启动令牌刷新。
+      clearAuth()
+      token.value = panelToken()
+      return
+    }
     const savedToken = localStorage.getItem(AUTH_TOKEN_KEY)
     const savedUser = localStorage.getItem(AUTH_USER_KEY)
     const savedRefreshToken = localStorage.getItem(REFRESH_TOKEN_KEY)
@@ -446,8 +452,7 @@ export const useAuthStore = defineStore('auth', () => {
       const { run_mode: _run_mode, ...userData } = response.data
       user.value = userData
 
-      // Update localStorage
-      localStorage.setItem(AUTH_USER_KEY, JSON.stringify(userData))
+      if (!isDesktop) localStorage.setItem(AUTH_USER_KEY, JSON.stringify(userData))
 
       return userData
     } catch (error) {

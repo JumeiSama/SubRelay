@@ -257,6 +257,10 @@ func (s *SettingService) IsSessionBindingEnabled(ctx context.Context) bool {
 // 开启时账号/代理导出、备份创建/下载、S3 配置修改、提升管理员等操作
 // 要求当前会话在有效期内完成过 TOTP step-up 验证。
 func (s *SettingService) IsStepUpEnabled(ctx context.Context) bool {
+	// 桌面端由原生会话授权，不读取旧账号的二次登录设置。
+	if s.IsLocalDesktop() {
+		return false
+	}
 	value, err := s.settingRepo.GetValue(ctx, SettingKeyStepUpEnabled)
 	if err != nil {
 		return false // 默认关闭

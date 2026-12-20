@@ -2,9 +2,9 @@ import Cocoa
 
 // 由应用统一管理服务和窗口，菜单栏和 Dock 均可唤回同一控制台。
 final class Controller: NSObject, NSApplicationDelegate {
-    let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+    let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     let console = Console()
-    // 与 start.sh 共用数据目录，隔离测试或指定目录时不会读取另一套初始密码。
+    // 与 start.sh 共用数据目录，打开目录时也遵循隔离实例的设置。
     let data = ProcessInfo.processInfo.environment["SUB2API_HOME"].flatMap {
         $0.isEmpty ? nil : URL(fileURLWithPath: $0, isDirectory: true)
     } ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Sub2API")
@@ -15,17 +15,16 @@ final class Controller: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ note: Notification) {
         installMenus()
         showPanel()
-        // 单独复制图标，避免菜单栏的小尺寸影响 Finder 和系统弹窗中的原图。
-        if let icon = NSApp.applicationIconImage?.copy() as? NSImage {
-            icon.size = NSSize(width: 20, height: 20)
-            item.button?.image = icon
-            item.button?.imagePosition = .imageLeading
-        }
-        item.button?.title = "SubRelay …"
+        // 菜单栏只占一个图标的位置。状态提示放在悬停文字里，窗口关闭后仍能唤回。
+        let icon = NSApp.applicationIconImage?.copy() as? NSImage
+        icon?.size = NSSize(width: 18, height: 18)
+        item.button?.image = icon ?? NSImage(systemSymbolName: "network", accessibilityDescription: "SubRelay")
+        item.button?.toolTip = "SubRelay 正在启动"
+        item.button?.setAccessibilityLabel("SubRelay")
         let menu = NSMenu()
-        for (title, action) in [("打开控制台", #selector(showPanel)), ("复制初始密码 · admin@sub2api.local", #selector(password)), ("打开数据目录", #selector(folder)), ("退出并停止服务", #selector(stop))] {
-            menu.addItem(withTitle: title, action: action, keyEquivalent: "").target = self
-        }
+        menu.addItem(withTitle: "打开控制台", action: #selector(showPanel), keyEquivalent: "").target = self
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "退出 SubRelay", action: #selector(stop), keyEquivalent: "").target = self
         item.menu = menu
         service.executableURL = URL(fileURLWithPath: "/bin/bash")
         service.arguments = [Bundle.main.resourceURL!.appendingPathComponent("start.sh").path]
@@ -34,26 +33,19 @@ final class Controller: NSObject, NSApplicationDelegate {
         pipe.fileHandleForReading.readabilityHandler = { handle in
             let bytes = handle.availableData
             handle.readabilityHandler = nil
-            guard let port = Int(String(decoding: bytes, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)) else { return }
+            // 启动器只向专用管道写入一行。限定十六进制，防止异常输出进入 WebKit 脚本。
+            let fields = String(decoding: bytes, as: UTF8.self).split(whereSeparator: { $0.isWhitespace })
+            guard fields.count == 2, let port = Int(fields[0]), fields[1].count == 64,
+                  fields[1].allSatisfy({ $0.isHexDigit }) else { return }
             DispatchQueue.main.async {
                 guard !self.quitting else { return }
-                self.console.connect(port: port)
-                self.item.button?.title = "SubRelay"
-                if !FileManager.default.fileExists(atPath: self.data.appendingPathComponent(".welcomed").path) {
-                    let alert = NSAlert()
-                    alert.messageText = "SubRelay 已就绪"
-                    alert.informativeText = "管理员邮箱为 admin@sub2api.local。点击下方按钮复制随机初始密码，登录后请修改密码。"
-                    alert.addButton(withTitle: "复制初始密码")
-                    alert.addButton(withTitle: "稍后")
-                    NSApp.activate(ignoringOtherApps: true)
-                    if alert.runModal() == .alertFirstButtonReturn { self.password() }
-                    try? Data().write(to: self.data.appendingPathComponent(".welcomed"))
-                }
+                self.console.connect(port: port, session: String(fields[1]))
+                self.item.button?.toolTip = "SubRelay · 运行中"
             }
         }
         service.terminationHandler = { process in DispatchQueue.main.async {
             if self.quitting { NSApp.reply(toApplicationShouldTerminate: true); return }
-            self.item.button?.title = "SubRelay !"
+            self.item.button?.toolTip = "SubRelay 已停止"
             let alert = NSAlert()
             if process.terminationStatus == 73 {
                 alert.messageText = "数据目录正在使用中"
@@ -79,7 +71,6 @@ final class Controller: NSObject, NSApplicationDelegate {
         }
         let application = submenu("SubRelay")
         application.addItem(withTitle: "打开控制台", action: #selector(showPanel), keyEquivalent: "0").target = self
-        application.addItem(withTitle: "复制初始密码", action: #selector(password), keyEquivalent: "").target = self
         application.addItem(withTitle: "打开数据目录", action: #selector(folder), keyEquivalent: "").target = self
         application.addItem(.separator())
         application.addItem(withTitle: "隐藏 SubRelay", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
@@ -105,11 +96,6 @@ final class Controller: NSObject, NSApplicationDelegate {
 
     @objc func showPanel() { console.show() }
     @objc func folder() { NSWorkspace.shared.open(data) }
-    @objc func password() {
-        guard let key = try? String(contentsOf: data.appendingPathComponent("admin.key"), encoding: .utf8) else { return }
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(key.trimmingCharacters(in: .newlines), forType: .string)
-    }
     @objc func stop() { NSApp.terminate(nil) }
     // 等待数据库完成检查点后才允许系统结束应用。
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {

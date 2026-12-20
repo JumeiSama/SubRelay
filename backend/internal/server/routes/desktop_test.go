@@ -24,12 +24,12 @@ func TestDesktopPanelRoutes(t *testing.T) {
 		for _, route := range r.Routes() {
 			paths[route.Path] = true
 		}
-		for _, path := range []string{"/auth/login", "/auth/login/2fa", "/auth/refresh", "/auth/me", "/user/password", "/keys", "/usage", "/groups/available"} {
+		for _, path := range []string{"/auth/me", "/keys", "/usage", "/groups/available"} {
 			if !paths["/api/v1"+path] {
 				t.Errorf("missing %s (desktop=%v)", path, desktop)
 			}
 		}
-		for _, path := range []string{"/auth/register", "/auth/oauth/wechat/payment/callback", "/auth/validate-promo-code", "/user/aff", "/groups/rates", "/subscriptions", "/redeem", "/announcements"} {
+		for _, path := range []string{"/auth/login", "/auth/login/2fa", "/auth/refresh", "/auth/logout", "/auth/revoke-all-sessions", "/user/password", "/user/profile", "/user/totp/status", "/user/passkeys", "/auth/register", "/auth/oauth/wechat/payment/callback", "/auth/validate-promo-code", "/user/aff", "/groups/rates", "/subscriptions", "/redeem", "/announcements"} {
 			if paths["/api/v1"+path] == desktop {
 				t.Errorf("unexpected registration for %s (desktop=%v)", path, desktop)
 			}

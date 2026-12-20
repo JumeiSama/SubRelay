@@ -17,6 +17,9 @@ func NewJWTAuthMiddleware(
 	settingService *service.SettingService,
 	auditService *service.AuditLogService,
 ) JWTAuthMiddleware {
+	if settingService.IsLocalDesktop() {
+		return JWTAuthMiddleware(desktopAuth(userService))
+	}
 	return JWTAuthMiddleware(jwtAuth(authService, userService, userService, settingService, auditService))
 }
 

@@ -38,7 +38,7 @@
 
         <!-- Docs Link -->
         <a
-          v-if="docUrl"
+          v-if="docUrl && !isDesktop"
           :href="docUrl"
           target="_blank"
           rel="noopener noreferrer"
@@ -50,7 +50,7 @@
 
         <!-- Model Plaza Entry (icon only below sm) -->
         <router-link
-          v-if="user && modelPlazaEnabled"
+          v-if="user && !isDesktop && modelPlazaEnabled"
           :to="{ path: '/model-plaza', query: { embedded: '1' } }"
           :title="t('nav.modelPlaza')"
           :aria-label="t('nav.modelPlaza')"
@@ -114,7 +114,7 @@
         </div>
 
         <!-- User Dropdown -->
-        <div v-if="user" class="relative" ref="dropdownRef">
+        <div v-if="user && !isDesktop" class="relative" ref="dropdownRef">
           <button
             @click="toggleDropdown"
             class="flex items-center gap-2 rounded-xl p-1.5 transition-colors hover:bg-gray-100 dark:hover:bg-dark-800"

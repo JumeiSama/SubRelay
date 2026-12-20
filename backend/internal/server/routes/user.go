@@ -27,9 +27,10 @@ func RegisterUserRoutes(
 	{
 		// 用户接口
 		user := authenticated.Group("/user")
-		{
+		user.GET("/api-keys/:id/usage/daily", panelRateLimiter.Heavy(), h.Usage.GetMyAPIKeyDailyUsage)
+		if !settingService.IsLocalDesktop() {
 			user.GET("/profile", h.User.GetProfile)
-			if !settingService.IsLocalDesktop() && h.MCPOAuth != nil {
+			if h.MCPOAuth != nil {
 				user.GET("/mcp/config", h.MCPOAuth.ConnectionConfig)
 				user.GET("/mcp/grants", h.MCPOAuth.ListGrants)
 				user.DELETE("/mcp/grants/:id", h.MCPOAuth.RevokeGrant)
@@ -38,26 +39,21 @@ func RegisterUserRoutes(
 			}
 			user.PUT("/password", h.User.ChangePassword)
 			user.PUT("", h.User.UpdateProfile)
-			if !settingService.IsLocalDesktop() {
-				user.GET("/aff", h.User.GetAffiliate)
-				user.POST("/aff/transfer", h.User.TransferAffiliateQuota)
-				user.POST("/account-bindings/email/send-code", h.User.SendEmailBindingCode)
-				user.POST("/account-bindings/email", h.User.BindEmailIdentity)
-				user.DELETE("/account-bindings/:provider", h.User.UnbindIdentity)
-				user.POST("/auth-identities/bind/start", h.User.StartIdentityBinding)
-			}
-			user.GET("/api-keys/:id/usage/daily", panelRateLimiter.Heavy(), h.Usage.GetMyAPIKeyDailyUsage)
-			if !settingService.IsLocalDesktop() {
-				user.GET("/platform-quotas", h.User.GetMyPlatformQuotas)
+			user.GET("/aff", h.User.GetAffiliate)
+			user.POST("/aff/transfer", h.User.TransferAffiliateQuota)
+			user.POST("/account-bindings/email/send-code", h.User.SendEmailBindingCode)
+			user.POST("/account-bindings/email", h.User.BindEmailIdentity)
+			user.DELETE("/account-bindings/:provider", h.User.UnbindIdentity)
+			user.POST("/auth-identities/bind/start", h.User.StartIdentityBinding)
+			user.GET("/platform-quotas", h.User.GetMyPlatformQuotas)
 
-				// 通知邮箱管理
-				notifyEmail := user.Group("/notify-email")
-				{
-					notifyEmail.POST("/send-code", h.User.SendNotifyEmailCode)
-					notifyEmail.POST("/verify", h.User.VerifyNotifyEmail)
-					notifyEmail.PUT("/toggle", h.User.ToggleNotifyEmail)
-					notifyEmail.DELETE("", h.User.RemoveNotifyEmail)
-				}
+			// 通知邮箱管理
+			notifyEmail := user.Group("/notify-email")
+			{
+				notifyEmail.POST("/send-code", h.User.SendNotifyEmailCode)
+				notifyEmail.POST("/verify", h.User.VerifyNotifyEmail)
+				notifyEmail.PUT("/toggle", h.User.ToggleNotifyEmail)
+				notifyEmail.DELETE("", h.User.RemoveNotifyEmail)
 			}
 
 			// TOTP 双因素认证

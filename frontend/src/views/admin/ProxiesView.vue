@@ -1,8 +1,8 @@
 <template>
   <AppLayout>
-    <TablePageLayout>
+    <TablePageLayout :class="{ 'desktop-proxies': isDesktop }">
       <template #filters>
-        <MihomoPanel @changed="loadProxies" />
+        <MihomoPanel @changed="loadProxies(); loadBackupProxyOptions()" />
         <div class="flex flex-wrap items-center gap-3">
           <!-- Left: Search + Filters -->
           <div class="relative w-full sm:w-64">
@@ -975,7 +975,8 @@
 </template>
 
 <script setup lang="ts">
-import MihomoPanel from "./MihomoPanel.vue"
+import { isDesktop } from '@/desktop'
+import MihomoPanel from './MihomoPanel.vue'
 import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
@@ -2093,3 +2094,10 @@ onUnmounted(() => {
   document.removeEventListener('click', closeCopyMenu)
 })
 </script>
+
+<style scoped>
+/* 订阅和节点列表展开时允许页面向下滚动，避免弹性布局把代理表压缩到零高。 */
+.desktop-proxies:not(.mobile-mode) :deep(.layout-section-scrollable) {
+  min-height: 18rem;
+}
+</style>

@@ -22,10 +22,31 @@ func RegisterAuthRoutes(
 	settingService *service.SettingService,
 	panelRateLimiter *servermiddleware.PanelRateLimiter,
 ) {
-	// 创建速率限制器
-	rateLimiter := middleware.NewRateLimiter(redisClient)
+	// 公开设置（无需认证）：每次请求都会查询 DB，按客户端 IP 兜底限流，
+	// 防止匿名高频刷接口打爆数据库（反代内部地址会被自动跳过，不会误伤）。
+	settings := v1.Group("/settings")
+	settings.Use(panelRateLimiter.PublicIP())
+	{
+		settings.GET("/public", h.Setting.GetPublicSettings)
+	}
+
+	// 需要认证的当前用户信息
+	authenticated := v1.Group("")
+	authenticated.Use(gin.HandlerFunc(jwtAuth))
+	authenticated.Use(servermiddleware.BackendModeUserGuard(settingService))
+	// 面板全局按用户限流
+	authenticated.Use(panelRateLimiter.Global())
+	{
+		authenticated.GET("/auth/me", h.Auth.GetCurrentUser)
+	}
+	// 桌面端仅由原生窗口建立会话，旧密码、通行密钥和刷新令牌不再提供登录入口。
+	if settingService.IsLocalDesktop() {
+		return
+	}
+	authenticated.POST("/auth/revoke-all-sessions", h.Auth.RevokeAllSessions)
 
 	// 公开接口
+	rateLimiter := middleware.NewRateLimiter(redisClient)
 	auth := v1.Group("/auth")
 	auth.Use(servermiddleware.BackendModeAuthGuard(settingService))
 	// 认证事件（登录/注册/2FA/token 刷新失败）入审计
@@ -52,31 +73,6 @@ func RegisterAuthRoutes(
 		auth.POST("/logout", h.Auth.Logout)
 	}
 
-	// 公开设置（无需认证）：每次请求都会查询 DB，按客户端 IP 兜底限流，
-	// 防止匿名高频刷接口打爆数据库（反代内部地址会被自动跳过，不会误伤）。
-	settings := v1.Group("/settings")
-	settings.Use(panelRateLimiter.PublicIP())
-	{
-		settings.GET("/public", h.Setting.GetPublicSettings)
-	}
-
-	// 需要认证的当前用户信息
-	authenticated := v1.Group("")
-	authenticated.Use(gin.HandlerFunc(jwtAuth))
-	authenticated.Use(servermiddleware.BackendModeUserGuard(settingService))
-	// 面板全局按用户限流
-	authenticated.Use(panelRateLimiter.Global())
-	{
-		authenticated.GET("/auth/me", h.Auth.GetCurrentUser)
-		// 撤销所有会话（需要认证）
-		authenticated.POST("/auth/revoke-all-sessions", h.Auth.RevokeAllSessions)
-	}
-
-	// 本机保留管理员密码、二次验证与会话管理。第三方网站登录和支付回调
-	// 只在服务器版注册。账号池的上游 OAuth 在 /admin 下独立处理。
-	if settingService.IsLocalDesktop() {
-		return
-	}
 	settings.GET("/email-unsubscribe", h.Setting.UnsubscribeNotificationEmail)
 	authenticated.POST("/auth/oauth/bind-token", h.Auth.PrepareOAuthBindAccessTokenCookie)
 	{

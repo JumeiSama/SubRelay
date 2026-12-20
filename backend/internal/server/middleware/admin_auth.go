@@ -19,6 +19,9 @@ func NewAdminAuthMiddleware(
 	settingService *service.SettingService,
 	auditService *service.AuditLogService,
 ) AdminAuthMiddleware {
+	if settingService.IsLocalDesktop() {
+		return AdminAuthMiddleware(desktopAuth(userService))
+	}
 	return AdminAuthMiddleware(adminAuth(authService, userService, settingService, auditService))
 }
 

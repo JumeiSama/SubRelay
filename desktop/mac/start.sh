@@ -35,7 +35,7 @@ port(){
   while lsof -nP -iTCP:$n -sTCP:LISTEN >/dev/null; do ((n+=1)); done
   echo "$n"
 }
-# 首次创建管理员和后续启动均使用简易模式，避免依赖旧配置中的计费设置。
+# 本机始终使用简易模式，避免依赖旧配置中的计费设置。
 export SUBRELAY_DESKTOP=1 RUN_MODE=simple
 export SERVER_HOST=127.0.0.1 DATABASE_HOST=127.0.0.1 REDIS_HOST=127.0.0.1
 SERVER_PORT=$(port 8080)
@@ -43,11 +43,11 @@ DATABASE_PORT=$(port 25432)
 REDIS_PORT=$(port 26379)
 export SERVER_PORT DATABASE_PORT REDIS_PORT
 # 密码通过文件或环境传递，避免出现在进程参数中。
-for f in db.key redis.key admin.key; do
+for f in db.key redis.key; do
   if [[ ! -s $f ]]; then openssl rand -hex 18 > "$f"; fi
 done
 export DATABASE_PASSWORD="$(cat db.key)" REDIS_PASSWORD="$(cat redis.key)"
-export ADMIN_EMAIL=admin@sub2api.local ADMIN_PASSWORD="$(cat admin.key)" AUTO_SETUP=true
+export AUTO_SETUP=true
 # 两步验证密钥必须跨重启保持稳定。
 if [[ ! -s totp.key ]]; then openssl rand -hex 32 >totp.key; fi
 export TOTP_ENCRYPTION_KEY="$(cat totp.key)"
@@ -68,13 +68,16 @@ for i in {1..120}; do
   sleep .25
 done
 export MIHOMO_BIN="$R/mihomo"
-"$R/sub2api" &
+# 仅服务进程和原生窗口共享这次启动的随机会话。专用管道与日志分离，
+# 关闭子进程的管道写端，避免启动凭据落盘或以命令行参数传递。
+session=$(openssl rand -hex 32)
+SUBRELAY_SESSION="$session" "$R/sub2api" 3>&- &
 api=$!
 for i in {1..600}; do
   kill -0 "$api" "$pg" "$redis"
   if curl --noproxy '*' -fs http://127.0.0.1:$SERVER_PORT/health >/dev/null; then
     echo "$SERVER_PORT"
-    echo "$SERVER_PORT" >&3
+    printf '%s %s\n' "$SERVER_PORT" "$session" >&3
     wait "$api"
     exit 1
   fi

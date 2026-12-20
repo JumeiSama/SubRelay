@@ -20,16 +20,6 @@ import { resolveRouteDocumentTitle } from './title'
  */
 const sharedRoutes: RouteRecordRaw[] = [
   {
-    path: '/login',
-    name: 'Login',
-    component: () => import('@/views/auth/LoginView.vue'),
-    meta: {
-      requiresAuth: false,
-      title: 'Login',
-      titleKey: 'home.login'
-    }
-  },
-  {
     path: '/keys',
     name: 'Keys',
     component: () => import('@/views/user/KeysView.vue'),
@@ -51,18 +41,6 @@ const sharedRoutes: RouteRecordRaw[] = [
       title: 'Usage Records',
       titleKey: 'usage.title',
       descriptionKey: 'usage.description'
-    }
-  },
-  {
-    path: '/profile',
-    name: 'Profile',
-    component: () => import('@/views/user/ProfileView.vue'),
-    meta: {
-      requiresAuth: true,
-      requiresAdmin: false,
-      title: 'Profile',
-      titleKey: 'profile.title',
-      descriptionKey: 'profile.description'
     }
   },
   {
@@ -103,12 +81,34 @@ const sharedRoutes: RouteRecordRaw[] = [
   },
 ]
 
-// 桌面端的根路径、登录默认跳转和旧书签统一回到账号池，复用原有登录与合规守卫。
+// 桌面端无需登录页或个人资料页，旧书签直接回到账号池。
 const routes: RouteRecordRaw[] = isDesktop ? [
   ...sharedRoutes,
   { path: '/:pathMatch(.*)*', redirect: '/admin/accounts' }
 ] : [
   ...sharedRoutes,
+  {
+    path: '/login',
+    name: 'Login',
+    component: () => import('@/views/auth/LoginView.vue'),
+    meta: {
+      requiresAuth: false,
+      title: 'Login',
+      titleKey: 'home.login'
+    }
+  },
+  {
+    path: '/profile',
+    name: 'Profile',
+    component: () => import('@/views/user/ProfileView.vue'),
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: false,
+      title: 'Profile',
+      titleKey: 'profile.title',
+      descriptionKey: 'profile.description'
+    }
+  },
   // ==================== Setup Routes ====================
   {
     path: '/setup',
@@ -817,16 +817,10 @@ router.beforeEach(async (to, _from, next) => {
 
   const authStore = useAuthStore()
 
-  // Restore auth state from localStorage on first navigation (page refresh)
-  if (!authInitialized) {
+  // 原生窗口已在挂载路由前建立会话，只有服务器版恢复本地登录缓存。
+  if (!isDesktop && !authInitialized) {
     authStore.checkAuth()
     authInitialized = true
-  }
-
-  // 旧版本可能留下普通用户会话，避免在账号池和用户首页间反复跳转。
-  if (isDesktop && authStore.isAuthenticated && !authStore.isAdmin && to.path !== '/login') {
-    next('/login')
-    return
   }
 
   // Set page title
@@ -860,7 +854,7 @@ router.beforeEach(async (to, _from, next) => {
     if (authStore.isAuthenticated && (to.path === '/login' || to.path === '/register')) {
       // In backend mode, non-admin users should NOT be redirected away from login
       // (they are blocked from all protected routes, so redirecting would cause a loop)
-      if ((isDesktop || appStore.backendModeEnabled) && !authStore.isAdmin) {
+      if (appStore.backendModeEnabled && !authStore.isAdmin) {
         next()
         return
       }

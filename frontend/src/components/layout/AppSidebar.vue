@@ -788,8 +788,7 @@ const adminNavItems = computed((): NavItem[] => {
       { path: '/admin/groups', label: t('nav.groups'), icon: FolderIcon },
       { path: '/admin/proxies', label: t('nav.proxies'), icon: ServerIcon },
       { path: '/keys', label: t('nav.apiKeys'), icon: KeyIcon },
-      { path: '/usage', label: t('nav.usage'), icon: ChartIcon },
-      { path: '/profile', label: t('nav.profile'), icon: UserIcon }
+      { path: '/usage', label: t('nav.usage'), icon: ChartIcon }
     ]
   }
   const baseItems: NavItem[] = [
