@@ -176,6 +176,7 @@ export default {
     groupDescription: 'Assign accounts and API keys to the same group',
     limitedKey: 'Remove spending limits',
     accountPool: 'Account pool',
+    localGateway: 'Local gateway',
     copyGateway: 'Copy gateway URL',
     desktopKeyLimit: 'Local mode has no billing. Remove old spending limits to use this key.',
     dashboard: 'Dashboard',

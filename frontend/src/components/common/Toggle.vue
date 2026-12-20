@@ -1,5 +1,8 @@
 <template>
-  <button
+  <RelayControl v-if="isDesktop" kind="switch" size="md" :value="modelValue" :disabled="disabled"
+    :label="String($attrs['aria-label'] || t(modelValue ? 'common.enabled' : 'common.disabled'))"
+    @toggle="emit('update:modelValue', $event)" />
+  <button v-else :disabled="disabled"
     type="button"
     @click="toggle"
     class="relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 dark:focus:ring-offset-dark-800"
@@ -15,8 +18,13 @@
 </template>
 
 <script setup lang="ts">
+import RelayControl from '@/components/common/RelayControl.vue'
+import { isDesktop } from '@/desktop'
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 const props = defineProps<{
   modelValue: boolean
+  disabled?: boolean
 }>()
 
 const emit = defineEmits<{

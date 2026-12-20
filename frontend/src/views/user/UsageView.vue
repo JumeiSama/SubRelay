@@ -176,7 +176,10 @@
         </div>
       </div>
 
-      <div v-if="errorViewEnabled" class="usage-tabs flex gap-2 border-b border-gray-200 dark:border-dark-700">
+      <RelayControl v-if="errorViewEnabled && isDesktop" kind="tabs" :label="t('nav.usage')" :value="activeTab"
+        :options="[{ value: 'usage', label: t('usage.tabs.usage') }, { value: 'errors', label: t('usage.tabs.errors') }]"
+        @select="$event === 'errors' ? switchToErrors() : activeTab = 'usage'" />
+      <div v-else-if="errorViewEnabled" class="usage-tabs flex gap-2 border-b border-gray-200 dark:border-dark-700">
         <button class="tab" :class="{ 'tab-active': activeTab === 'usage' }" @click="activeTab = 'usage'">
           {{ t('usage.tabs.usage') }}
         </button>
@@ -228,6 +231,7 @@
 </template>
 
 <script setup lang="ts">
+import RelayControl from '@/components/common/RelayControl.vue'
 import { isDesktop } from '@/desktop'
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'

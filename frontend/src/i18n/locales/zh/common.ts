@@ -176,6 +176,7 @@ export default {
     groupDescription: '将账号和 API 密钥分配到同一分组',
     limitedKey: '需移除消费限额',
     accountPool: '账号池',
+    localGateway: '本地网关',
     copyGateway: '复制网关地址',
     desktopKeyLimit: '本地模式不计费。移除旧的消费限额后才能使用此密钥。',
     dashboard: '仪表盘',

@@ -102,7 +102,8 @@
               <Icon name="arrowsUpDown" size="md" class="mr-2" />
               {{ t("admin.groups.sortOrder") }}
             </button>
-            <button
+            <RelayControl v-if="isDesktop" kind="create" :label="t('admin.groups.createGroup')" :press="openCreateModal" />
+            <button v-else
               @click="openCreateModal"
               class="btn btn-primary"
               data-tour="groups-create-btn"
@@ -675,7 +676,7 @@
             </HelpTooltip>
           </div>
           <div class="flex items-center gap-3">
-            <Toggle v-model="createForm.is_exclusive" />
+            <Toggle v-model="createForm.is_exclusive" :aria-label="t('admin.groups.form.exclusive')" />
             <span class="text-sm text-gray-500 dark:text-gray-400">
               {{
                 createForm.is_exclusive
@@ -758,7 +759,7 @@
                 {{ t("admin.groups.modelAllowlist.hint") }}
               </p>
             </div>
-            <Toggle v-model="createModelAllowlistState.enabled" />
+            <Toggle v-model="createModelAllowlistState.enabled" :aria-label="t('admin.groups.modelAllowlist.title')" />
           </div>
           <div
             v-if="createModelAllowlistState.enabled"
@@ -1343,7 +1344,7 @@
             </HelpTooltip>
           </div>
           <div class="flex items-center gap-3">
-            <Toggle v-model="createForm.mcp_xml_inject" />
+            <Toggle v-model="createForm.mcp_xml_inject" :aria-label="t('admin.groups.mcpXml.title')" />
             <span class="text-sm text-gray-500 dark:text-gray-400">
               {{
                 createForm.mcp_xml_inject
@@ -1373,7 +1374,7 @@
             </HelpTooltip>
           </div>
           <div class="flex items-center gap-3">
-            <Toggle v-model="createForm.claude_code_only" />
+            <Toggle v-model="createForm.claude_code_only" :aria-label="t('admin.groups.claudeCode.title')" />
             <span class="text-sm text-gray-500 dark:text-gray-400">
               {{
                 createForm.claude_code_only
@@ -1600,7 +1601,7 @@
             <label class="text-sm text-gray-600 dark:text-gray-400">{{
               t("admin.groups.openaiMessages.allowDispatch")
             }}</label>
-            <Toggle v-model="createForm.allow_messages_dispatch" />
+            <Toggle v-model="createForm.allow_messages_dispatch" :aria-label="t('admin.groups.openaiMessages.allowDispatch')" />
           </div>
           <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
             {{ t("admin.groups.openaiMessages.allowDispatchHint") }}
@@ -1825,7 +1826,7 @@
                 }}
               </p>
             </div>
-            <Toggle v-model="createForm.require_oauth_only" />
+            <Toggle v-model="createForm.require_oauth_only" :aria-label="t('admin.groups.accountFilters.oauthOnly')" />
           </div>
 
           <!-- require_privacy_set toggle -->
@@ -1842,7 +1843,7 @@
                 }}
               </p>
             </div>
-            <Toggle v-model="createForm.require_privacy_set" />
+            <Toggle v-model="createForm.require_privacy_set" :aria-label="t('admin.groups.accountFilters.privacySetOnly')" />
           </div>
         </div>
 
@@ -1887,7 +1888,7 @@
           </div>
           <!-- 启用开关 -->
           <div class="flex items-center gap-3 mb-3">
-            <Toggle v-model="createForm.model_routing_enabled" />
+            <Toggle v-model="createForm.model_routing_enabled" :aria-label="t('admin.groups.modelRouting.title')" />
             <span class="text-sm text-gray-500 dark:text-gray-400">
               {{
                 createForm.model_routing_enabled
@@ -2266,7 +2267,7 @@
             </HelpTooltip>
           </div>
           <div class="flex items-center gap-3">
-            <Toggle v-model="editForm.is_exclusive" />
+            <Toggle v-model="editForm.is_exclusive" :aria-label="t('admin.groups.form.exclusive')" />
             <span class="text-sm text-gray-500 dark:text-gray-400">
               {{
                 editForm.is_exclusive
@@ -2354,7 +2355,7 @@
                 {{ t("admin.groups.modelAllowlist.hint") }}
               </p>
             </div>
-            <Toggle v-model="editModelAllowlistState.enabled" />
+            <Toggle v-model="editModelAllowlistState.enabled" :aria-label="t('admin.groups.modelAllowlist.title')" />
           </div>
           <div
             v-if="editModelAllowlistState.enabled"
@@ -2939,7 +2940,7 @@
             </HelpTooltip>
           </div>
           <div class="flex items-center gap-3">
-            <Toggle v-model="editForm.mcp_xml_inject" />
+            <Toggle v-model="editForm.mcp_xml_inject" :aria-label="t('admin.groups.mcpXml.title')" />
             <span class="text-sm text-gray-500 dark:text-gray-400">
               {{
                 editForm.mcp_xml_inject
@@ -2969,7 +2970,7 @@
             </HelpTooltip>
           </div>
           <div class="flex items-center gap-3">
-            <Toggle v-model="editForm.claude_code_only" />
+            <Toggle v-model="editForm.claude_code_only" :aria-label="t('admin.groups.claudeCode.title')" />
             <span class="text-sm text-gray-500 dark:text-gray-400">
               {{
                 editForm.claude_code_only
@@ -3206,7 +3207,7 @@
             <label class="text-sm text-gray-600 dark:text-gray-400">{{
               t("admin.groups.openaiMessages.allowDispatch")
             }}</label>
-            <Toggle v-model="editForm.allow_messages_dispatch" />
+            <Toggle v-model="editForm.allow_messages_dispatch" :aria-label="t('admin.groups.openaiMessages.allowDispatch')" />
           </div>
           <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
             {{ t("admin.groups.openaiMessages.allowDispatchHint") }}
@@ -3430,7 +3431,7 @@
                 }}
               </p>
             </div>
-            <Toggle v-model="editForm.require_oauth_only" />
+            <Toggle v-model="editForm.require_oauth_only" :aria-label="t('admin.groups.accountFilters.oauthOnly')" />
           </div>
 
           <!-- require_privacy_set toggle -->
@@ -3447,7 +3448,7 @@
                 }}
               </p>
             </div>
-            <Toggle v-model="editForm.require_privacy_set" />
+            <Toggle v-model="editForm.require_privacy_set" :aria-label="t('admin.groups.accountFilters.privacySetOnly')" />
           </div>
         </div>
 
@@ -3492,7 +3493,7 @@
           </div>
           <!-- 启用开关 -->
           <div class="flex items-center gap-3 mb-3">
-            <Toggle v-model="editForm.model_routing_enabled" />
+            <Toggle v-model="editForm.model_routing_enabled" :aria-label="t('admin.groups.modelRouting.title')" />
             <span class="text-sm text-gray-500 dark:text-gray-400">
               {{
                 editForm.model_routing_enabled
@@ -4193,6 +4194,8 @@
 </template>
 
 <script setup lang="ts">
+import RelayControl from '@/components/common/RelayControl.vue'
+import { isDesktop } from '@/desktop'
 import { ref, reactive, computed, onMounted, onUnmounted, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useAppStore } from "@/stores/app";

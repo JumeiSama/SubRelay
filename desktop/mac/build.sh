@@ -3,7 +3,8 @@
 set -eu
 cd "$(dirname "$0")/../.."
 mkdir -p work/trial
-(cd frontend && node_modules/.bin/vite build --mode desktop)
+(cd frontend && node_modules/.bin/vite build --config vite.config.ts --mode desktop)
+npm --prefix glass run build -- desktop
 cp desktop/mac/SubRelay.svg backend/internal/web/dist/subrelay.svg
 (cd backend && CGO_ENABLED=0 go build -trimpath -tags=embed -ldflags="-s -w" -o ../work/trial/sub2api ./cmd/server)
 bash desktop/mac/package.sh

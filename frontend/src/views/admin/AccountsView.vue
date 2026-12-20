@@ -221,6 +221,21 @@
               <HelpTooltip :content="t('admin.accounts.usageWindowsHint')" width-class="w-72" />
             </span>
           </template>
+          <!-- 首次使用与筛选无结果分别给出下一步，避免误以为已有账号被删除。 -->
+          <template v-if="isDesktop" #empty>
+            <div class="pool-empty">
+              <img :src="appStore.siteLogo || '/subrelay.svg'" width="64" height="64" alt="" />
+              <h2>{{ t(hasAccountFilters ? 'admin.accounts.noMatch' : 'admin.accounts.firstAccount') }}</h2>
+              <p>{{ t(hasAccountFilters ? 'admin.accounts.noMatchHint' : 'admin.accounts.firstAccountHint') }}</p>
+              <button v-if="hasAccountFilters" class="btn btn-secondary" @click="clearAccountFilters">
+                {{ t('admin.accounts.clearFilters') }}
+              </button>
+              <div v-else class="flex items-center gap-3">
+                <button class="btn btn-secondary" @click="openImportData">{{ t('admin.accounts.dataImport') }}</button>
+                <RelayControl kind="create" :label="t('admin.accounts.createAccount')" :press="() => { showCreate = true }" />
+              </div>
+            </div>
+          </template>
           <template #header-select>
             <input
               type="checkbox"
@@ -320,7 +335,11 @@
             </div>
           </template>
           <template #cell-schedulable="{ row }">
-            <button role="switch" :aria-checked="row.schedulable" :aria-label="t('admin.accounts.columns.schedulable')" @click="handleToggleSchedulable(row)" :disabled="togglingSchedulable === row.id" class="relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:focus:ring-offset-dark-800" :class="[row.schedulable ? 'bg-primary-500 hover:bg-primary-600' : 'bg-gray-200 hover:bg-gray-300 dark:bg-dark-600 dark:hover:bg-dark-500']" :title="row.schedulable ? t('admin.accounts.schedulableEnabled') : t('admin.accounts.schedulableDisabled')">
+            <RelayControl v-if="isDesktop" kind="switch" :label="t('admin.accounts.columns.schedulable') + ' · ' + row.name"
+              :title="t(row.schedulable ? 'admin.accounts.schedulableEnabled' : 'admin.accounts.schedulableDisabled')"
+              :value="pendingScheduling.get(row.id) ?? row.schedulable" :pending="pendingScheduling.has(row.id)"
+              @toggle="handleToggleSchedulable(row, $event)" />
+            <button v-else role="switch" :aria-checked="row.schedulable" :aria-label="t('admin.accounts.columns.schedulable')" @click="handleToggleSchedulable(row)" :disabled="pendingScheduling.has(row.id)" class="relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:focus:ring-offset-dark-800" :class="[row.schedulable ? 'bg-primary-500 hover:bg-primary-600' : 'bg-gray-200 hover:bg-gray-300 dark:bg-dark-600 dark:hover:bg-dark-500']" :title="row.schedulable ? t('admin.accounts.schedulableEnabled') : t('admin.accounts.schedulableDisabled')">
               <span class="pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out" :class="[row.schedulable ? 'translate-x-4' : 'translate-x-0']" />
             </button>
           </template>
@@ -518,6 +537,7 @@
 </template>
 
 <script setup lang="ts">
+import RelayControl from '@/components/common/RelayControl.vue'
 import { isDesktop } from '@/desktop'
 import { ref, reactive, computed, onMounted, onUnmounted, toRaw, watch } from 'vue'
 import { useIntervalFn } from '@vueuse/core'
@@ -678,7 +698,8 @@ const statsAcc = ref<Account | null>(null)
 const showSchedulePanel = ref(false)
 const scheduleAcc = ref<Account | null>(null)
 const scheduleModelOptions = ref<SelectOption[]>([])
-const togglingSchedulable = ref<number | null>(null)
+// 每个账号独立等待，避免快速切换不同账号时提前解锁上一条记录。
+const pendingScheduling = ref(new Map<number, boolean>())
 const menu = reactive<{show:boolean, acc:Account|null, anchorRect:DOMRect|null}>({ show: false, acc: null, anchorRect: null })
 const exportingData = ref(false)
 const probingUpstreamBilling = reactive(new Set<number>())
@@ -1262,6 +1283,14 @@ const reload = async () => {
   pendingTodayStatsRefresh.value = false
   await baseReload()
   await refreshTodayStatsBatch()
+}
+
+// 只清空搜索和用户可见的筛选条件，保留服务端排序和列表加载选项。
+const accountFilterKeys = ['search', 'platform', 'type', 'status', 'group', 'privacy_mode']
+const hasAccountFilters = computed(() => accountFilterKeys.some(key => Boolean(params[key])))
+const clearAccountFilters = () => {
+  for (const key of accountFilterKeys) params[key] = ''
+  return reload()
 }
 
 const buildUpstreamBillingRateFilters = () => {
@@ -2585,9 +2614,9 @@ const confirmCreateSparkShadow = async () => {
 }
 const handleDelete = (a: Account) => { deletingAcc.value = a; showDeleteDialog.value = true }
 const confirmDelete = async () => { if(!deletingAcc.value) return; try { await adminAPI.accounts.delete(deletingAcc.value.id); showDeleteDialog.value = false; deletingAcc.value = null; reload() } catch (error) { console.error('Failed to delete account:', error) } }
-const handleToggleSchedulable = async (a: Account) => {
-  const nextSchedulable = !a.schedulable
-  togglingSchedulable.value = a.id
+const handleToggleSchedulable = async (a: Account, nextSchedulable = !a.schedulable) => {
+  if (pendingScheduling.value.has(a.id) || a.schedulable === nextSchedulable) return
+  pendingScheduling.value.set(a.id, nextSchedulable)
   try {
     const updated = await adminAPI.accounts.setSchedulable(a.id, nextSchedulable)
     updateSchedulableInList([a.id], updated?.schedulable ?? nextSchedulable)
@@ -2596,7 +2625,8 @@ const handleToggleSchedulable = async (a: Account) => {
     console.error('Failed to toggle schedulable:', error)
     appStore.showError(t('admin.accounts.failedToToggleSchedulable'))
   } finally {
-    togglingSchedulable.value = null
+    // 移除临时显示值后读取服务端结果。失败时列表没有改动，开关自动回到原位。
+    pendingScheduling.value.delete(a.id)
   }
 }
 const handleShowTempUnsched = (a: Account) => { tempUnschedAcc.value = a; showTempUnsched.value = true }

@@ -1,4 +1,4 @@
-# SubRelay 0.2.31· Apple Silicon
+# SubRelay 0.2.32 · Apple Silicon
 
 将 SubRelay.app 拖入 Applications，打开后直接进入账号池。控制台只接受本次启动的应用会话，无需邮箱或密码。菜单栏只显示图标，点击即可打开控制台或退出。数据目录可从窗口顶部的 SubRelay 菜单打开。
 
@@ -8,6 +8,9 @@
 
 ## 控制台
 
+- 按下或拖动调度开关，松手时提交。也可用 Tab 聚焦后按空格。保存期间同一账号无法重复提交，保存失败会恢复原状态。
+- 搜索框旁的「筛选」可展开更多条件。没有匹配项时，点击「清空筛选」可恢复全部账号。
+- 地址按钮在复制成功时显示对勾。使用记录中可以点击或用方向键切换请求与错误记录。
 - 控制台跟随 macOS 浅色和深色外观。窗口较窄时，点左上角菜单切换页面。
 - 账号池把账号信息、状态与调度、用量窗口和常用操作放在一起。点击「详细信息」展开其余已开启的字段。使用顶部「排序」选择字段，点箭头切换方向。
 - 先勾选账号再使用批量工具。「全选」仅选择本页，「全选所有结果」覆盖符合筛选条件的所有页。使用记录可按需展开趋势和分布图。
@@ -35,12 +38,15 @@
 
 将上游 mihomo-darwin-arm64-v1.19.35.gz 校验 SHA-256（82964a173f0c8741e22cf361dd9b78da1e8840c02ec0a1af6b5aa849a684aed7）并解压为 work/mihomo，赋予执行权限，保存对应 LICENSE 为 work/Mihomo-LICENSE。
 
-准备 Xcode 命令行工具、Go 1.27.5、Node 和 pnpm 9。在 work 下解压 npm pack @embedded-postgres/darwin-arm64@17.12.0-beta.19，并运行 node package/scripts/hydrate-symlinks.js。解压 Redis 7.2.12 源码后执行 MACOSX_DEPLOYMENT_TARGET=13.0 make -C redis-7.2.12 MALLOC=libc redis-server。准备 PostgreSQL 17.9 源码中的通用许可证 postgresql-17.9/COPYRIGHT。
+准备 Xcode 命令行工具、Go 1.27.5、Node、npm 和 pnpm 9。在 work 下解压 npm pack @embedded-postgres/darwin-arm64@17.12.0-beta.19，并运行 node package/scripts/hydrate-symlinks.js。解压 Redis 7.2.12 源码后执行 MACOSX_DEPLOYMENT_TARGET=13.0 make -C redis-7.2.12 MALLOC=libc redis-server。准备 PostgreSQL 17.9 源码中的通用许可证 postgresql-17.9/COPYRIGHT。
 
 在仓库根目录执行以下命令。构建脚本用 Vite 的 desktop 模式生成本机界面，然后嵌入 Go 服务并编译 Swift 窗口。运行时由启动器设置 `SUBRELAY_DESKTOP=1`，独立的服务器构建保留上游功能。
 
 ```bash
 (cd frontend && pnpm install --frozen-lockfile)
+npm --prefix glass ci
 bash desktop/mac/build.sh
-(cd work/release-10 && shasum -a 256 -c SubRelay-0.2.31-macOS-arm64.dmg.sha256)
+(cd work/release-11 && shasum -a 256 -c SubRelay-0.2.32-macOS-arm64.dmg.sha256)
 ```
+
+控制台与官网共用 [Liquid Glass 控件及构建脚本](../../glass/README.md)。生成桌面安装包时请运行完整的构建脚本，确保在 Go 嵌入资源前装入控件和样式。

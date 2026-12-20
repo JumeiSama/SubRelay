@@ -25,16 +25,8 @@
       <div class="flex min-w-0 items-center gap-1 sm:gap-3">
         <!-- Announcement Bell -->
         <AnnouncementBell v-if="user && !isDesktop" />
-        <button
-          v-if="isDesktop"
-          class="btn btn-secondary btn-sm"
-          :title="t('nav.copyGateway')"
-          :aria-label="t('nav.copyGateway')"
-          @click="copyToClipboard(gatewayURL)"
-        >
-          <span class="font-mono">{{ gatewayURL }}</span>
-          <Icon name="copy" size="sm" />
-        </button>
+        <RelayControl v-if="isDesktop" kind="copy" :label="gatewayURL" :copied="copied"
+          :title="t('nav.copyGateway')" :press="async () => { await copyToClipboard(gatewayURL) }" />
 
         <!-- Docs Link -->
         <a
@@ -262,6 +254,7 @@
 </template>
 
 <script setup lang="ts">
+import RelayControl from '@/components/common/RelayControl.vue'
 import { useClipboard } from '@/composables/useClipboard'
 import { isDesktop } from '@/desktop'
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
@@ -289,7 +282,7 @@ const onboardingStore = useOnboardingStore()
 const user = computed(() => authStore.user)
 // 服务端口会在启动时顺延，始终复制当前窗口对应的 OpenAI 兼容地址。
 const gatewayURL = window.location.origin + '/v1'
-const { copyToClipboard } = useClipboard()
+const { copyToClipboard, copied } = useClipboard()
 const dropdownOpen = ref(false)
 const dropdownRef = ref<HTMLElement | null>(null)
 const contactInfo = computed(() => appStore.contactInfo)

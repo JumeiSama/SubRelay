@@ -2,11 +2,17 @@
 
 SubRelay 是基于 Sub2API 的 Mac 本地账号池。用独立窗口管理上游账号，把同一组账号接到一个本机 API 地址。内置 PostgreSQL、Redis 和 Mihomo，无需 Docker。
 
-**[下载 Mac ARM64 版](https://github.com/JumeiSama/SubRelay/releases/download/subrelay-mac-0.2.31/SubRelay-0.2.31-macOS-arm64.dmg)** · [项目官网](https://subrelay.luxsylva.tech/) · [安装与升级](desktop/mac/README.md) · [版本记录](https://github.com/JumeiSama/SubRelay/releases)
+**[下载 Mac ARM64 版](https://github.com/JumeiSama/SubRelay/releases/download/subrelay-mac-0.2.32/SubRelay-0.2.32-macOS-arm64.dmg)** · [项目官网](https://subrelay.luxsylva.tech/) · [安装与升级](desktop/mac/README.md) · [版本记录](https://github.com/JumeiSama/SubRelay/releases)
 
-## 0.2.31
+## 0.2.32
 
-新版控制台跟随 macOS 外观。账号池把账号、调度、用量和操作放在同一条记录内，窗口缩小时自动换行。点击「详细信息」可查看其他已开启的字段。分组、IP 管理、API 密钥和使用记录也采用了这种布局。
+控制台和官网使用同一套 Liquid Glass 控件。账号调度支持点按、水平拖动和键盘空格切换。保存期间只锁定当前账号，失败后开关会回到原来的状态。点击窗口顶部的地址即可复制网关地址，复制成功时图标变为对勾。
+
+账号池将搜索和常用操作放在一行，点击「筛选」展开平台、类型、状态、隐私和分组。筛选收起后仍会显示生效的条件数量。首次打开可直接导入或添加账号。
+
+[在官网试用开关](https://subrelay.luxsylva.tech/) · [查看深色界面](website/console-dark.png)
+
+![SubRelay 控制台，使用模拟账号展示调度与用量](website/console-light.png)
 
 ### 快速开始
 

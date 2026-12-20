@@ -80,7 +80,8 @@
             <button @click="showExportDataDialog = true" class="btn btn-secondary">
               {{ selectedCount > 0 ? t('admin.proxies.dataExportSelected') : t('admin.proxies.dataExport') }}
             </button>
-            <button @click="showCreateModal = true" class="btn btn-primary">
+            <RelayControl v-if="isDesktop" kind="create" :label="t('admin.proxies.createProxy')" :press="() => { showCreateModal = true }" />
+            <button v-else @click="showCreateModal = true" class="btn btn-primary">
               <Icon name="plus" size="md" class="mr-2" />
               {{ t('admin.proxies.createProxy') }}
             </button>
@@ -978,6 +979,7 @@
 </template>
 
 <script setup lang="ts">
+import RelayControl from '@/components/common/RelayControl.vue'
 import { isDesktop } from '@/desktop'
 import MihomoPanel from './MihomoPanel.vue'
 import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'

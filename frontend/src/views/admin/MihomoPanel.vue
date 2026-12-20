@@ -4,7 +4,8 @@
       <strong>Mihomo · {{ state.feeds.length }} 个订阅</strong>
       <span :class="state.running ? 'badge badge-success' : 'badge'">{{ state.running ? '运行中' : '未运行' }}</span>
       <span class="text-sm">{{ state.status }}</span>
-      <button class="btn btn-primary ml-auto" :disabled="busy" @click="edit()">添加订阅</button>
+      <RelayControl v-if="isDesktop" class="ml-auto" kind="create" label="添加订阅" :disabled="busy" :press="() => edit()" />
+      <button v-else class="btn btn-primary ml-auto" :disabled="busy" @click="edit()">添加订阅</button>
     </div>
     <div v-for="feed in state.feeds" :key="feed.id"
       class="mt-3 flex flex-wrap items-center gap-3 border-t border-gray-200 pt-3 text-sm dark:border-gray-700">
@@ -79,6 +80,8 @@
 </template>
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { isDesktop } from '@/desktop'
+import RelayControl from '@/components/common/RelayControl.vue'
 import { apiClient } from '@/api/client'
 type Feed = { nodes: {name: string; port: number}[]; id: number; name: string; count: number; auto: boolean; updated: string; error: string }
 type Status = { running: boolean; status: string; feeds: Feed[]; error?: string }

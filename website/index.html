@@ -11,7 +11,7 @@
 <meta property="og:title" content="SubRelay｜Mac 本地 AI API 网关与多模型账号池">
 <meta property="og:description" content="在 Apple 芯片 Mac 上管理 GPT、Claude 和 Gemini 账号与 API 密钥，查看 Token 用量。内置 Mihomo，支持导入 Clash YAML 订阅，批量启停节点并为账号固定出口，无需 Docker。">
 <meta property="og:url" content="https://subrelay.luxsylva.tech/">
-<meta name="twitter:card" content="summary">
+<meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -21,162 +21,105 @@
   "description": "在 Apple 芯片 Mac 上管理 GPT、Claude 和 Gemini 账号与 API 密钥，查看 Token 用量。内置 Mihomo，支持导入 Clash YAML 订阅，批量启停节点并为账号固定出口，无需 Docker。",
   "operatingSystem": "macOS 13+ (Apple Silicon)",
   "applicationCategory": "DeveloperApplication",
-  "softwareVersion": "0.2.31",
-  "downloadUrl": "https://github.com/JumeiSama/SubRelay/releases/download/subrelay-mac-0.2.31/SubRelay-0.2.31-macOS-arm64.dmg",
+  "softwareVersion": "0.2.32",
+  "downloadUrl": "https://github.com/JumeiSama/SubRelay/releases/download/subrelay-mac-0.2.32/SubRelay-0.2.32-macOS-arm64.dmg",
   "sameAs": "https://github.com/JumeiSama/SubRelay"
 }
 </script>
-<style>
-*{box-sizing:border-box}
-:root{--ink:#131c36;--blue:#374ede;--muted:#53617b;--line:#dce2ed}
-body{margin:0;color:var(--ink);background:#f8faff;font:16px/1.7 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
-main,header,footer{width:min(1170px,90%);margin:auto}
-header,nav,.row,footer,.brand,.actions,.models{display:flex;align-items:center;gap:20px}
-header,footer,.row{justify-content:space-between}
-header{height:88px;border-bottom:1px solid var(--line)}
-.brand{font:bold 24px system-ui;letter-spacing:-1px;gap:10px}
-svg{width:38px}
-a{color:inherit;text-decoration:none}
-a:hover{text-decoration:underline}
-nav,footer,small{font-size:14px}
-.hero{display:grid;grid-template-columns: .94fr 1.06fr;gap:5%;align-items:center;padding:82px 0}
-h1{font-size:clamp(40px,4.25vw,65px);line-height:1.21;letter-spacing:-.055em;margin:20px 0}
-em{font-style:normal;color:var(--blue)}
-p,small,footer{color:var(--muted)}
-p{max-width:28em}
-.intro{font-size:17px;line-height:1.85}
-.actions{margin:28px 0 12px;flex-wrap:wrap;gap:18px}
-.cta{display:inline-flex;align-items:center;gap:20px;padding:14px 21px;border-radius:12px;color:white;background:var(--blue);font-weight:600;box-shadow:0 8px 24px #3b4ebc22}
-.cta:hover{background:#273dc0;text-decoration:none}
-small{display:block;font-size:13px}
-.mono,code,pre,.model,button{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
-.mono{font-size:12px;letter-spacing:.06em;font-weight:600}
-.kicker{color:var(--blue);display:flex;align-items:center;gap:10px}
-.kicker:before{content:"";width:24px;height:2px;background:currentColor}
-.panel{background:#10172c;color:white;border-radius:21px;box-shadow:0 20px 55px #202b5b26;overflow:hidden;min-width:0}
-.top{padding:18px 24px;border-bottom:1px solid #ffffff18;color:#b4c2e1}
-.dots{display:flex;gap:6px}
-.dots i{display:block;width:10px;height:10px;background:#ff857b;border-radius:100%}
-.dots i:nth-child(2){background:#ffd166}
-.dots i:last-child{background:#63d7ad}
-.console{padding:22px 26px 26px}
-.models{gap:8px;flex-wrap:wrap;margin-bottom:20px}
-button{background:transparent;color:#b6c2e2;border:1px solid #34405e;border-radius:9px;font-weight:600;font-size:14px;cursor:pointer;padding:8px 16px}
-button:hover{border-color:#a7b5ff}
-button[aria-pressed=true]{color:#fff;background:#4558e7;border-color:#6677fa}
-.path{font-size:13px;overflow-wrap:anywhere;line-height:1.65}
-.path b,.success{color:#6ce6bf}
-pre{margin:14px 0 22px;font-size:14px;line-height:1.85;white-space:pre-wrap;overflow-wrap:anywhere;color:#dae2ff;min-height:104px}
-pre span{color:#a4b5ff}
-pre strong{color:#ffcd89;font-weight:400}
-.reply{background:#1b2541;padding:15px 18px;border-radius:12px;font-size:14px;color:#ebefff}
-.reply .row{margin-bottom:6px;color:#afbedf;font-size:12px;gap:8px}
-.features{display:grid;grid-template-columns:repeat(3,1fr);gap:5%;padding:42px 0;border-block:1px solid var(--line)}
-h2{font-size:23px;letter-spacing:-.04em;margin:10px 0 0}
-.features p{font-size:15px;margin:8px 0}
-.features .mono,.steps a,footer a{color:var(--blue)}
-.steps{padding:44px 0}
-#desktop{border-bottom:1px solid var(--line)}
-#desktop figure{margin:26px 0 0}
-#desktop img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 34px #131c3610}
-#desktop figcaption{margin-top:14px;font-size:14px;color:var(--muted);text-align:center}
-li{margin:12px 0}
-ol{padding-left:1.4em}
-footer{border-top:1px solid var(--line);padding:24px 0;flex-wrap:wrap}
-@media(max-width:950px){.hero,.features{grid-template-columns:1fr;gap:26px;padding:40px 0}.intro{max-width:38em}.console{padding:20px}.top{padding:16px 20px}.brand{font-size:20px}nav{gap:12px}header{height:70px}.path,pre{font-size:13px}}
-@media(max-width:560px){nav a:first-child{display:none}h1{font-size:clamp(31px,9vw,44px)}.intro{font-size:16px}.actions{font-size:14px;gap:14px}.cta{padding:13px 16px}.console{padding:16px}button{padding:8px 11px}.reply{padding:13px}.mono{font-size:11px}.path{font-size:12px}.top{padding:14px 16px}}
-</style>
+<meta property="og:image" content="https://subrelay.luxsylva.tech/console-light.png">
+<link rel="icon" href="subrelay.svg">
+<link rel="stylesheet" href="site.css">
+<script type="module" src="site.js"></script>
 </head>
 <body>
-<header><a class="brand" href="./"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#374ede"/><path d="M28 12H17C9 12 9 20 17 20H23C31 20 31 28 23 28H12" fill="none" stroke="#b3c7ff" stroke-width="4"/><circle cx="12" cy="28" r="4" fill="white"/></svg>SubRelay</a><nav><a href="#start">接入指南</a><a href="https://github.com/JumeiSama/SubRelay/releases">版本记录</a><a href="https://github.com/JumeiSama/SubRelay">GitHub ↗</a></nav></header>
-<main>
-<div class="hero">
-<section>
-<div class="mono kicker">AI API GATEWAY　/　macOS</div>
-<h1>SubRelay<br>Mac 本地 <em>AI 中转站</em></h1>
-<p class="intro">把 GPT、Claude 和 Gemini 接到同一个本地网关。为编程工具和应用分发独立的 API Key，集中查看每次调用的模型、Token 用量和耗时。</p>
-<div class="actions"><a class="cta" href="https://github.com/JumeiSama/SubRelay/releases/download/subrelay-mac-0.2.31/SubRelay-0.2.31-macOS-arm64.dmg">下载 Mac 版 DMG <span>↓</span></a><a href="#start">如何接入 →</a></div>
-<small>SubRelay 0.2.31 · Apple 芯片 · macOS 13+ · 需自备上游账号或 API Key</small>
-</section>
-<section class="panel" aria-label="切换模型查看 API 请求示例">
-<div class="row top"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="mono">本地调用示例 · 127.0.0.1:8080</span></div>
-<div class="console">
-<div class="models" role="group" aria-label="选择模型"><button aria-pressed="true">GPT</button><button aria-pressed="false">Claude</button><button aria-pressed="false">Gemini</button></div>
-<div aria-live="polite">
-<div class="path"><code><b>POST</b> <span id="path">/v1/responses</span></code></div>
-<pre id="body"></pre>
-<div class="reply"><div class="row"><span class="mono"><span class="success">200 OK</span> · 示例回复</span><span id="provider">OpenAI</span></div><div id="answer"></div></div>
+<div class="sky">
+<header class="wrap">
+  <a class="brand" href="./"><img src="subrelay.svg" alt="" width="44" height="44">SubRelay</a>
+  <nav aria-label="主导航">
+    <a href="#desktop">控制台</a><a href="#start">接入指南</a><a href="#mihomo">代理设置</a>
+  </nav>
+  <a class="repo" aria-label="GitHub 源码" href="https://github.com/JumeiSama/SubRelay"><svg width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .6a11.7 11.7 0 0 0-3.7 22.8c.6.1.8-.3.8-.6v-2.3c-3.3.7-4-1.4-4-1.4-.5-1.4-1.3-1.7-1.3-1.7-1.1-.8.1-.8.1-.8 1.2.1 1.8 1.3 1.8 1.3 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.6-.3-5.4-1.3-5.4-5.8 0-1.3.5-2.4 1.3-3.2-.2-.4-.6-1.6.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.5 4.8 18.5 5 18.5 5c.7 1.7.3 2.9.1 3.3.8.8 1.3 1.9 1.3 3.2 0 4.5-2.8 5.5-5.4 5.8.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A11.7 11.7 0 0 0 12 .6"/></svg>GitHub</a>
+</header>
+<main class="wrap hero">
+  <div class="copy">
+    <a class="version" href="https://github.com/JumeiSama/SubRelay/releases/tag/subrelay-mac-0.2.32"><i></i>SubRelay 0.2.32 <span>查看更新</span> ↗</a>
+    <h1>一个本地网关，<br><em>连接多个模型。</em></h1>
+    <p>在 Mac 上管理 GPT、Claude 和 Gemini 账号，为应用分配独立的 API 密钥，查看请求和 Token 用量。</p>
+    <div class="actions">
+      <span id="download"><a class="static-link" href="https://github.com/JumeiSama/SubRelay/releases/download/subrelay-mac-0.2.32/SubRelay-0.2.32-macOS-arm64.dmg">下载 Mac 版 ↓</a></span>
+      <a href="#start">如何接入 <span aria-hidden="true">→</span></a>
+    </div>
+    <small>Apple 芯片 · macOS 13 及以上 · 无需 Docker</small>
+  </div>
+  <section class="demo" aria-label="模拟账号池，可切换调度开关">
+    <div class="bar"><span class="traffic" aria-hidden="true"></span>SubRelay<span class="sim">交互演示</span></div>
+    <div class="pool">
+      <div class="line"><h2>账号池</h2><output id="status">2 / 3 参与调度</output></div>
+      <div id="providers"></div>
+      <div class="endpoint">
+        <svg width="17" height="17" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m10 14 4-4M9 8l4-4a5 5 0 0 1 7 7l-3 3m-2 2-4 4a5 5 0 0 1-7-7l3-3"/></svg>
+        <code>http://127.0.0.1:8080/v1</code>
+        <span id="copy-url"></span>
+      </div>
+      <span id="notice" role="status"></span>
+      <noscript>本地账号按分组参与调度，在应用内可单独启停。</noscript>
+    </div>
+  </section>
+</main>
 </div>
-</div>
+
+<section id="desktop" class="wrap section">
+  <div class="line title">
+    <div><span class="eyebrow">Mac 控制台</span><h2>账号、调度和用量，一目了然</h2></div>
+    <span id="mode"></span>
+  </div>
+  <figure>
+    <a id="full" href="console-light.png">
+      <img id="shot" src="console-light.png" width="1321" height="770" loading="lazy" alt="SubRelay 控制台，三条模拟账号记录展示调度开关、并发和用量窗口">
+    </a>
+    <figcaption>示例账号 · 点击截图查看原图</figcaption>
+  </figure>
+  <div class="features">
+    <article><h3>按需调整调度</h3><p>点按或拖动开关，决定哪些账号接收新请求。按用途分组，分别设置优先级和并发数。</p></article>
+    <article><h3>按应用管理密钥</h3><p>编程助手、聊天工具和脚本各用一把密钥。停用其中一把，其他应用仍可继续使用。</p></article>
+    <article><h3>按请求核对用量</h3><p>对照 5 小时和 7 天用量窗口。按模型或密钥查找请求，查看输入、输出 Token 和耗时。</p></article>
+  </div>
 </section>
-</div>
-<section class="features">
-<article><span class="mono">01 / MODELS</span><h2>多模型接入</h2><p>支持 OpenAI Responses、Anthropic Messages 和 Gemini 原生接口。让不同客户端通过 SubRelay 调用对应的模型。</p></article>
-<article><span class="mono">02 / API KEYS</span><h2>为每个应用分配密钥</h2><p>给编程助手、聊天客户端和自己的脚本分别创建密钥。上游凭据留在网关里，单独停用某个应用也更方便。</p></article>
-<article><span class="mono">03 / USAGE</span><h2>查看请求与用量</h2><p>在用量记录中按模型和密钥查看请求，核对输入、输出 Token 和耗时，找出用量增长的来源。</p></article>
+<section class="guide" id="start"><div class="wrap split">
+  <div>
+    <span class="eyebrow">接入指南</span><h2>连接第一个应用</h2>
+    <ol>
+      <li><h3>启动网关</h3><p>打开 DMG，将 SubRelay 拖入「应用程序」。无需登录，首次使用请阅读并确认合规声明。</p></li>
+      <li><h3>添加账号，创建密钥</h3><p>添加你有权使用的上游账号或 API Key，选好平台分组。在「API 密钥」为同一分组新建密钥。</p></li>
+      <li><h3>填入客户端</h3><p>点击控制台顶部的地址复制 Base URL，填入兼容客户端，再输入新密钥。实际端口以窗口显示为准。</p></li>
+    </ol>
+    <a class="text-link" href="https://github.com/JumeiSama/SubRelay/blob/mac-desktop/desktop/mac/README.md">安装与升级说明 ↗</a>
+  </div>
+  <div class="sample dark" data-theme="dark">
+    <div id="models"></div>
+    <div aria-live="polite">
+      <code class="path"><b>POST</b> <span id="path"></span></code>
+      <pre id="body"></pre>
+      <div class="reply"><div class="line"><b>200 OK</b><span id="provider"></span></div><div id="answer"></div></div>
+    </div>
+    <small>请求与回复均为示例，网页不会访问本机网关。</small>
+  </div>
+</div></section>
+<section id="mihomo" class="wrap section">
+  <span class="eyebrow">Mihomo</span><h2>为账号固定代理出口</h2>
+  <div class="features">
+    <article><h3>导入订阅</h3><p>在「IP管理」添加 HTTPS 订阅地址或粘贴 Clash YAML。每个订阅最多 500 个节点，默认关闭，不占端口。</p></article>
+    <article><h3>选择节点</h3><p>按名称和状态筛选，跨搜索保留勾选。点击「批量启用」或「批量停用」，每批最多重启一次内核。</p></article>
+    <article><h3>绑定账号</h3><p>在账号设置选择 M · 开头的代理并保存。批量停用会跳过仍被账号或备用代理引用的节点。</p></article>
+  </div>
+  <div class="end line">
+    <div><h3>SubRelay 0.2.32 · Apple Silicon</h3>
+      <p>需自备上游账号或密钥。应用为临时签名，未经 Apple 公证。</p>
+      <a class="text-link" href="https://github.com/JumeiSama/SubRelay/releases">版本记录与 SHA-256 校验文件 ↗</a>
+    </div>
+    <span id="again"><a href="https://github.com/JumeiSama/SubRelay/releases/download/subrelay-mac-0.2.32/SubRelay-0.2.32-macOS-arm64.dmg" class="static-link">下载 Mac 版 ↓</a></span>
+  </div>
 </section>
-<section class="steps" id="desktop">
-<h2>0.2.31 · 在一个窗口里看清账号和用量</h2>
-<p>打开账号池，直接对照账号状态、调度开关和 5 小时、7 天用量。窗口变窄时，操作按钮会移到下一行。点击「详细信息」可查看其他已开启的字段。</p>
-<p>分组、IP 管理、API 密钥和使用记录也会随窗口宽度调整。界面跟随 macOS 切换浅色与深色外观。</p>
-<figure>
-<picture>
-<source media="(prefers-color-scheme: dark)" srcset="console-dark.png">
-<img src="console-light.png" alt="SubRelay 账号池同时显示三个示例账号的调度状态、用量进度和编辑操作" width="1321" height="770" loading="lazy">
-</picture>
-<figcaption>模拟账号演示 · 查看原图　<a href="console-light.png">浅色</a>　<a href="console-dark.png">深色</a></figcaption>
-</figure>
-</section>
-<section class="steps" id="start">
-<h2>接入第一个 AI 应用</h2>
-<ol>
-<li><b>启动本地网关。</b>打开 DMG，将 SubRelay 拖入「应用程序」。无需登录，打开后直接进入账号池。首次使用请阅读并确认合规声明。</li>
-<li><b>添加模型服务。</b>在「账号池」添加自己的上游账号或 API Key，配置对应的平台分组，创建供客户端使用的 SubRelay 密钥。</li>
-<li><b>连接客户端。</b>例如在兼容 OpenAI 的客户端中，将 Base URL 设为 <code>http://127.0.0.1:8080/v1</code>，填入新密钥并选择已开通的模型。实际端口以窗口顶部显示的地址为准。</li>
-</ol>
-<small>上方示例仅展示请求体和示意回复，不发送真实请求。模型可用性取决于上游账号和分组配置。</small>
-<p><a href="https://github.com/JumeiSama/SubRelay/blob/mac-desktop/desktop/mac/README.md">安装、升级与可选的账号代理设置 ↗</a></p>
-<p>菜单栏只显示 SubRelay 图标。关闭窗口后网关继续运行，点击图标可重新打开控制台或退出应用。</p>
-<small>已内置 PostgreSQL 和 Redis，无需 Docker。应用采用临时签名，未经 Apple 公证。</small>
-</section>
-<section class="steps" id="mihomo">
-<h2>如何为账号指定 Mihomo 代理出口？</h2>
-<ol>
-<li>在「IP管理」中添加 HTTPS 订阅地址，或粘贴 Clash YAML。新导入的节点默认关闭，不占用本机代理端口。</li>
-<li>点击「选择节点」，按名称和状态筛选。可跨多次搜索勾选，也可全选当前结果。点击「批量启用」或「批量停用」，每批最多重启一次内核。</li>
-<li>在账号设置中选择对应的 M · 代理并保存，即可固定出口。批量停用会跳过仍被账号或备用代理引用的节点。每个订阅最多支持 500 个节点。</li>
-</ol>
-<small>SubRelay 0.2.31 · <a href="https://github.com/JumeiSama/SubRelay/releases/latest">查看更新与校验文件 ↗</a></small>
-</section></main>
-<footer><span>SubRelay · 基于 Sub2API</span><a href="https://github.com/JumeiSama/SubRelay/issues">反馈问题 ↗</a></footer>
-<script>
-// 静态样例只用于说明各协议的请求结构，切换时无需访问本机服务或提供密钥。
-const promptText = '用一句话解释什么是 API。'
-const samples = [
-  ['/v1/responses', {model:'gpt-4.1',input:promptText}, 'OpenAI', 'API 是一组约定，让不同的软件可以互相请求数据或功能。'],
-  ['/v1/messages', {model:'claude-sonnet-4-5',max_tokens:128,messages:[{role:'user',content:promptText}]}, 'Anthropic', 'API 就像菜单，告诉程序能点什么、怎么点，以及会收到什么。'],
-  ['/v1beta/models/gemini-2.5-flash:generateContent', {contents:[{parts:[{text:promptText}]}]}, 'Google', 'API 让一个程序能调用另一个程序的能力，无需了解它的内部实现。']
-]
-const buttons = document.querySelectorAll('.models button')
-function selectModel(index) {
-  const [path, body, provider, answer] = samples[index]
-  buttons.forEach((button,i)=>button.setAttribute('aria-pressed',String(i===index)))
-  document.querySelector('#path').textContent = path
-  document.querySelector('#provider').textContent = provider
-  document.querySelector('#answer').textContent = answer
-  // 保留可复制的有效 JSON，长数组在小屏幕上自然换行。
-  const pre = document.querySelector('#body')
-  pre.replaceChildren('{\n')
-  Object.entries(body).forEach(([key,value],i,entries)=>{
-    const field = document.createElement('span')
-    field.textContent = JSON.stringify(key)
-    const data = document.createElement('strong')
-    data.textContent = JSON.stringify(value)
-    pre.append('  ',field,': ',data,i===entries.length-1?'\n':',\n')
-  })
-  pre.append('}')
-}
-buttons.forEach((button,i)=>button.addEventListener('click',()=>selectModel(i)))
-selectModel(0)
-</script>
-</body></html>
+<footer class="wrap line"><span>SubRelay · 基于 Sub2API</span><a href="https://github.com/JumeiSama/SubRelay/issues">反馈问题 ↗</a></footer>
+</body>
+</html>

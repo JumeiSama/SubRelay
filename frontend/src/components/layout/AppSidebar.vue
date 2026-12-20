@@ -25,6 +25,7 @@
         >
           {{ siteName }}
         </router-link>
+        <span v-if="isDesktop && siteVersion" class="relay-version">v{{ siteVersion }}</span>
         <!-- Version Badge -->
         <VersionBadge v-if="!isDesktop" :version="siteVersion" />
       </div>
@@ -148,8 +149,26 @@
       </template>
     </nav>
 
+    <!-- 与官网共用流线意象。固定在导航下面，不截获点击，也不参与滚动。 -->
+    <svg v-if="isDesktop && !sidebarCollapsed" class="rail-art" aria-hidden="true" viewBox="0 0 200 270" fill="none">
+      <defs>
+        <linearGradient id="rail-wave" x1="0" y1="0" x2="1" y2="0.6">
+          <stop stop-color="#5177ff" stop-opacity=".08" />
+          <stop offset=".56" stop-color="#6f62fa" stop-opacity=".32" />
+          <stop offset="1" stop-color="#1abfee" stop-opacity=".18" />
+        </linearGradient>
+      </defs>
+      <path fill="url(#rail-wave)" d="M0 30C64 30 110 217 200 86V174C80 225 54 59 0 140Z" />
+      <path fill="url(#rail-wave)" d="M0 150C92 224 117 22 200 55V149C124 74 78 265 0 185Z" />
+      <path v-for="n in 12" :key="n" stroke="url(#rail-wave)" stroke-width=".7"
+        :d="`M0 ${90+n*5} C80 ${210-n*5} 124 ${10+n*7} 200 ${50+n*7}`" />
+    </svg>
     <!-- Bottom Section -->
     <div class="mt-auto border-t border-gray-100 p-3 dark:border-dark-800">
+      <div v-if="isDesktop && !sidebarCollapsed" class="relay-local">
+        <span aria-hidden="true"></span>{{ t('nav.localGateway') }}
+        <code>{{ gatewayHost }}</code>
+      </div>
       <!-- Theme Toggle -->
       <button
         v-if="!isDesktop"
@@ -266,6 +285,7 @@ const groupExpandOverrides = ref<Map<string, boolean>>(new Map())
 // Site settings from appStore (cached, no flicker)
 const siteName = computed(() => appStore.siteName)
 const siteLogo = computed(() => sanitizeUrl(appStore.siteLogo || '', { allowRelative: true, allowDataUrl: true }))
+const gatewayHost = window.location.host
 const siteVersion = computed(() => appStore.siteVersion)
 const settingsLoaded = computed(() => appStore.publicSettingsLoaded)
 

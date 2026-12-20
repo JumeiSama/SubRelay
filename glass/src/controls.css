@@ -1,0 +1,12 @@
+/* 只生成组件实际使用的工具类。把选择器限制到挂载点，避免重置 Vue 表格和弹窗。 */
+@import "tailwindcss/theme.css" layer(theme);
+@source "./";
+@custom-variant dark (&:where(.dark, .dark *));
+.relay-glass {
+  @tailwind utilities source(none);
+}
+.relay-glass { display: inline-flex; align-items: center; vertical-align: middle; flex: none }
+.relay-glass .relay-blue { background: #3456dc; color: white }
+.relay-glass .relay-copy { background: var(--pane); color: var(--ink); font-family: ui-monospace, Menlo, monospace }
+.relay-glass .relay-paper { background: #fff; color: #192955 }
+.relay-glass .relay-tabs { --color-neutral-500:#505b72; --color-neutral-400:#bdcada }
