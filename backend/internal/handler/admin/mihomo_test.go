@@ -2,14 +2,18 @@ package admin
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"github.com/Wei-Shaw/sub2api/internal/service"
+	"net"
+	"os"
 	"strings"
 	"testing"
 )
 
 // 同名节点跨更新复用端口。订阅无法通过全局规则或 direct 类型放行流量。
 func TestDesktopMihomo(t *testing.T) {
-	s := feedState{YAML: "proxies: [{name: A, type: http}, {name: B, type: ss}]"}
+	s := feedState{Ports: map[string]int{"A": 31000, "B": 31001}, YAML: "proxies: [{name: A, type: http}, {name: B, type: ss}]"}
 	if _, n, err := makeConfig(&s); err != nil || n != 2 {
 		t.Fatal(err)
 	}
@@ -47,13 +51,18 @@ func TestDesktopMihomoMultiFeed(t *testing.T) {
 	}
 	add := feedRequest{Action: "add", Name: "第二订阅", YAML: content}
 	apply(add)
-	if len(s.Feeds) != 2 || s.Ports["Tokyo"] != 31000 || s.Ports["\x001\x00Tokyo"] != 31001 || s.Password != "legacy" {
+	id := 1
+	if len(s.Ports) != 1 {
+		t.Fatal("import allocated ports")
+	}
+	apply(feedRequest{Action: "enable", ID: &id, Node: "Tokyo"})
+	first := s.Ports["\x001\x00Tokyo"]
+	if len(s.Feeds) != 2 || s.Ports["Tokyo"] != 31000 || first <= 31000 || s.Password != "legacy" {
 		t.Fatal("migration or isolation failed")
 	}
 	if _, err := s.change(add); err == nil {
 		t.Fatal("duplicate subscription")
 	}
-	id := 1
 	apply(feedRequest{Action: "refresh", ID: &id})
 	bad, err := s.change(feedRequest{Action: "replace", ID: &id, YAML: "invalid"})
 	if err != nil {
@@ -68,7 +77,9 @@ func TestDesktopMihomoMultiFeed(t *testing.T) {
 		t.Fatal("removed feed was not blocked")
 	}
 	apply(add)
-	if s.Ports["\x002\x00Tokyo"] != 31002 || s.Ports["Tokyo"] != 31000 {
+	id = 2
+	apply(feedRequest{Action: "enable", ID: &id, Node: "Tokyo"})
+	if s.Ports["\x002\x00Tokyo"] <= 31000 || s.Ports["\x002\x00Tokyo"] == first || s.Ports["\x001\x00Tokyo"] != first || s.Ports["Tokyo"] != 31000 {
 		t.Fatal("port reused")
 	}
 }
@@ -85,18 +96,127 @@ func (recycleFixture) ReclaimDesktopPorts(_ context.Context, ports []int, _ stri
 	return free, nil
 }
 
-// 中间空位应优先复用，仍绑定的旧端口必须继续保留 REJECT。
+// 回收后允许跳过其他进程占用的空位，仍绑定的旧端口必须继续保留 REJECT。
 func TestDesktopMihomoRecycle(t *testing.T) {
 	s := feedState{Ports: map[string]int{"live": 31000, "\x001\x00unused": 31001, "\x001\x00bound": 31002},
 		Feeds: []subscription{{ID: 0, YAML: "proxies: [{name: live, type: http}, {name: added, type: http}]"}}}
-	if !s.reclaim(recycleFixture{}) {
+	s.Manual = true
+	makeConfig(&s)
+	if changed, err := s.reclaim(recycleFixture{}); !changed || err != nil {
 		t.Fatal("unused port not released")
 	}
+	id := 0
+	s, _ = s.change(feedRequest{Action: "enable", ID: &id, Node: "added"})
 	cfg, _, err := makeConfig(&s)
-	if err != nil || s.Ports["added"] != 31001 || s.Ports["live"] != 31000 || !strings.Contains(string(cfg), `"port":31002,"proxy":"REJECT"`) {
+	if err != nil || s.Ports["added"] <= 31000 || s.Ports["added"] == 31002 || s.Ports["\x001\x00unused"] != 0 || s.Ports["live"] != 31000 || !strings.Contains(string(cfg), `"port":31002,"proxy":"REJECT"`) {
 		t.Fatal("unsafe reuse", err)
 	}
-	if s.reclaim(recycleFixture{}) {
+	if changed, err := s.reclaim(recycleFixture{}); changed || err != nil {
 		t.Fatal("unexpected second release")
 	}
+}
+
+// 迁移只保留有引用的端口。停用被引用的节点时，原配置必须保持不变。
+func TestDesktopMihomoSelection(t *testing.T) {
+	s := feedState{YAML: "proxies: [{name: A, type: http}, {name: B, type: http}]", Ports: map[string]int{"A": 31001, "B": 31002}}
+	if _, _, err := makeConfig(&s); err != nil {
+		t.Fatal(err)
+	}
+	if changed, err := s.reclaim(recycleFixture{}); !changed || err != nil || len(s.Ports) != 1 || s.Ports["B"] != 31002 {
+		t.Fatal("migration", err)
+	}
+	s.Manual = true
+	id := 0
+	next, err := s.change(feedRequest{Action: "disable", ID: &id, Node: "B"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = next.reclaim(recycleFixture{}); err == nil || s.Ports["B"] != 31002 {
+		t.Fatal("bound node released")
+	}
+	if _, err = s.change(feedRequest{Action: "enable", ID: &id, Node: "missing"}); err == nil {
+		t.Fatal("unknown node accepted")
+	}
+	s.Ports = nil
+	cfg, n, err := makeConfig(&s)
+	if err != nil || n != 0 || len(s.Ports) != 0 || !strings.Contains(string(cfg), `"listeners":[]`) {
+		t.Fatal("unexpected listener", err)
+	}
+}
+
+// 使用真实 Mihomo 进程和临时目录验证端口生命周期，测试无需访问真实订阅或账号。
+type listenerFixture struct{ service.AdminService }
+
+func (listenerFixture) GetAllProxies(context.Context) ([]service.Proxy, error) { return nil, nil }
+func (listenerFixture) CreateProxy(context.Context, *service.CreateProxyInput) (*service.Proxy, error) {
+	return nil, nil
+}
+func (listenerFixture) ReclaimDesktopPorts(_ context.Context, ports []int, _ string) (map[int]bool, error) {
+	free := map[int]bool{}
+	for _, p := range ports {
+		free[p] = true
+	}
+	return free, nil
+}
+func TestDesktopMihomoListeners(t *testing.T) {
+	if os.Getenv("MIHOMO_BIN") == "" {
+		t.Skip("set MIHOMO_BIN to an absolute path")
+	}
+	dir := t.TempDir()
+	t.Chdir(dir)
+	t.Setenv("DATA_DIR", dir)
+	e := engine{}
+	defer e.stop()
+	nodes := []nodeMap{}
+	for i := 0; i < 500; i++ {
+		nodes = append(nodes, nodeMap{"type": "http", "name": fmt.Sprint("N", i), "server": "127.0.0.1", "port": 39391})
+	}
+	data, _ := json.Marshal(nodeMap{"proxies": nodes})
+	id := 1
+	apply := func(action, node string, want int) {
+		t.Helper()
+		s, err := e.change(feedRequest{Action: action, ID: &id, Name: "Test", YAML: string(data), Node: node})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = e.apply(s, listenerFixture{}); err != nil {
+			t.Fatal(err)
+		}
+		if len(e.Ports) != want || e.alive() != (want > 0) {
+			t.Fatal(action, e.status)
+		}
+		for _, port := range e.Ports {
+			c, err := net.Dial("tcp", fmt.Sprintf("127.0.0.1:%d", port))
+			if err != nil {
+				t.Fatal(err)
+			}
+			c.Close()
+		}
+		t.Log(action, e.status)
+	}
+	apply("add", "", 0)
+	apply("enable", "N30", 1)
+	apply("enable", "N99", 2)
+	apply("disable", "N30", 1)
+	apply("refresh", "", 1)
+	// 重新读取磁盘，避免仅在内存中保留选择导致重启后重新全量分配。
+	e.stop()
+	raw, err := os.ReadFile("subscription.json")
+	var saved feedState
+	if err != nil || json.Unmarshal(raw, &saved) != nil {
+		t.Fatal("read state", err)
+	}
+	if err = e.apply(saved, listenerFixture{}); err != nil {
+		t.Fatal(err)
+	}
+	port := e.Ports["\x001\x00N99"]
+	if port == 0 {
+		t.Fatal("selection lost")
+	}
+	apply("disable", "N99", 0)
+	ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ln.Close()
 }

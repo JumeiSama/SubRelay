@@ -4,7 +4,7 @@ SubRelay 是基于 Sub2API 的 Mac 本地账号池。用独立窗口管理上游
 
 **[下载 Mac ARM64 版](https://github.com/JumeiSama/SubRelay/releases/latest/download/SubRelay-0.2.30-macOS-arm64.dmg)** · [项目官网](https://subrelay.luxsylva.tech/) · [安装与升级](desktop/mac/README.md) · [版本记录](https://github.com/JumeiSama/SubRelay/releases)
 
-## 0.2.30 · 构建 7
+## 0.2.30 · 构建 8
 
 1. 打开 SubRelay，在菜单中复制初始密码，用 `admin@sub2api.local` 登录。首次使用请阅读确认提示并修改密码。
 2. 在「账号池」添加有权使用的上游账号，选择对应平台的分组。同组可以添加多个账号，按需调整优先级、并发和代理。
@@ -14,7 +14,9 @@ SubRelay 是基于 Sub2API 的 Mac 本地账号池。用独立窗口管理上游
 
 **从旧版升级** 请先退出旧应用并备份数据。普通用户密钥、已过期密钥及仍有金额限制的密钥无法使用。请使用有效的管理员密钥，按需新建或移除旧限额。
 
-### 可选的 Mihomo 出口
+### [Mihomo 订阅与账号固定出口](https://subrelay.luxsylva.tech/#mihomo)
+
+导入 Clash YAML 后，点击「选择节点」搜索并启用需要的出口。新节点默认不分配端口。升级时保留已有引用的端口，回收未引用的端口。解除账号和备用代理绑定后即可停用节点。
 
 | 场景 | 处理方式 |
 | --- | --- |

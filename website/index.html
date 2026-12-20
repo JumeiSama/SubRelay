@@ -3,8 +3,29 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SubRelay · Mac 上的多模型 AI API 中转站</title>
-<meta name="description" content="在 Mac 上搭建自己的 AI API 中转站。集中接入 GPT、Claude 和 Gemini，为不同应用分发 API Key，查看请求、Token 用量和费用。">
+<title>SubRelay｜Mac 本地 AI API 网关与多模型账号池</title>
+<meta name="description" content="在 Apple 芯片 Mac 上管理 GPT、Claude 和 Gemini 账号与 API 密钥，查看 Token 用量。内置 Mihomo，支持导入 Clash YAML 订阅，按需启用节点并为账号固定出口，无需 Docker。">
+<link rel="canonical" href="https://subrelay.luxsylva.tech/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:title" content="SubRelay｜Mac 本地 AI API 网关与多模型账号池">
+<meta property="og:description" content="在 Apple 芯片 Mac 上管理 GPT、Claude 和 Gemini 账号与 API 密钥，查看 Token 用量。内置 Mihomo，支持导入 Clash YAML 订阅，按需启用节点并为账号固定出口，无需 Docker。">
+<meta property="og:url" content="https://subrelay.luxsylva.tech/">
+<meta name="twitter:card" content="summary">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "SubRelay",
+  "url": "https://subrelay.luxsylva.tech/",
+  "description": "在 Apple 芯片 Mac 上管理 GPT、Claude 和 Gemini 账号与 API 密钥，查看 Token 用量。内置 Mihomo，支持导入 Clash YAML 订阅，按需启用节点并为账号固定出口，无需 Docker。",
+  "operatingSystem": "macOS 13+ (Apple Silicon)",
+  "applicationCategory": "DeveloperApplication",
+  "softwareVersion": "0.2.30 (8)",
+  "downloadUrl": "https://github.com/JumeiSama/SubRelay/releases/latest/download/SubRelay-0.2.30-macOS-arm64.dmg",
+  "sameAs": "https://github.com/JumeiSama/SubRelay"
+}
+</script>
 <style>
 *{box-sizing:border-box}
 :root{--ink:#131c36;--blue:#374ede;--muted:#53617b;--line:#dce2ed}
@@ -68,8 +89,8 @@ footer{border-top:1px solid var(--line);padding:24px 0;flex-wrap:wrap}
 <div class="hero">
 <section>
 <div class="mono kicker">AI API GATEWAY　/　macOS</div>
-<h1>在 Mac 上搭建<br>自己的 <em>AI 中转站</em></h1>
-<p class="intro">把 GPT、Claude 和 Gemini 接到同一个本地网关。为编程工具和应用分发独立的 API Key，集中查看每次调用的模型、Token 用量和费用。</p>
+<h1>SubRelay<br>Mac 本地 <em>AI 中转站</em></h1>
+<p class="intro">把 GPT、Claude 和 Gemini 接到同一个本地网关。为编程工具和应用分发独立的 API Key，集中查看每次调用的模型、Token 用量和耗时。</p>
 <div class="actions"><a class="cta" href="https://github.com/JumeiSama/SubRelay/releases/latest/download/SubRelay-0.2.30-macOS-arm64.dmg">下载 Mac 版 DMG <span>↓</span></a><a href="#start">如何接入 →</a></div>
 <small>Apple 芯片 · macOS 13+ · 需自备上游账号或 API Key</small>
 </section>
@@ -88,7 +109,7 @@ footer{border-top:1px solid var(--line);padding:24px 0;flex-wrap:wrap}
 <section class="features">
 <article><span class="mono">01 / MODELS</span><h2>多模型接入</h2><p>支持 OpenAI Responses、Anthropic Messages 和 Gemini 原生接口。让不同客户端通过 SubRelay 调用对应的模型。</p></article>
 <article><span class="mono">02 / API KEYS</span><h2>为每个应用分配密钥</h2><p>给编程助手、聊天客户端和自己的脚本分别创建密钥。上游凭据留在网关里，单独停用某个应用也更方便。</p></article>
-<article><span class="mono">03 / USAGE</span><h2>看清每次调用的成本</h2><p>在用量记录中按模型和密钥查看请求，核对输入、输出 Token 和费用，找出用量增长的来源。</p></article>
+<article><span class="mono">03 / USAGE</span><h2>查看请求与用量</h2><p>在用量记录中按模型和密钥查看请求，核对输入、输出 Token 和耗时，找出用量增长的来源。</p></article>
 </section>
 <section class="steps" id="start">
 <h2>接入第一个 AI 应用</h2>
@@ -100,6 +121,15 @@ footer{border-top:1px solid var(--line);padding:24px 0;flex-wrap:wrap}
 <small>上方示例仅展示请求体和示意回复，不发送真实请求。模型可用性取决于上游账号和分组配置。</small>
 <p><a href="https://github.com/JumeiSama/SubRelay/blob/mac-desktop/desktop/mac/README.md">安装、升级与可选的账号代理设置 ↗</a></p>
 <small>已内置 PostgreSQL 和 Redis，无需 Docker。应用采用临时签名，未经 Apple 公证。</small>
+</section>
+<section class="steps" id="mihomo">
+<h2>如何为账号指定 Mihomo 代理出口？</h2>
+<ol>
+<li>在「代理管理」中添加 HTTPS 订阅地址，或粘贴 Clash YAML。新导入的节点默认关闭，不占用本机代理端口。</li>
+<li>点击「选择节点」，按名称搜索并启用需要的节点。在账号设置中选择对应的 M · 代理，保存后即可固定出口。</li>
+<li>不再使用时，先解除账号和备用代理绑定，再停用节点释放端口。每个订阅最多支持 500 个节点。</li>
+</ol>
+<small>SubRelay 0.2.30（构建 8） · <a href="https://github.com/JumeiSama/SubRelay/releases/latest">查看更新与校验文件 ↗</a></small>
 </section></main>
 <footer><span>SubRelay · 基于 Sub2API</span><a href="https://github.com/JumeiSama/SubRelay/issues">反馈问题 ↗</a></footer>
 <script>

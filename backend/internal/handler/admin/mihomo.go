@@ -28,10 +28,15 @@ type subscription struct {
 	Name, URL, YAML string
 	Updated         time.Time
 	Count           int
+	// 每次从 YAML 重建展示列表，避免把上游凭据或过期的选择状态返回给界面。
+	nodes []string
 }
 type feedState struct {
 	Feeds []subscription
 	Next  int
+	// 旧版本为所有节点分配端口。首次升级仅保留数据库仍有引用的出口。
+	Manual  bool
+	disable string
 	// 旧版单订阅字段仅用于首次迁移。
 
 	URL      string
@@ -136,12 +141,7 @@ func makeConfig(s *feedState) ([]byte, int, error) {
 		}
 		s.Password = hex.EncodeToString(key[:])
 	}
-	// 回收后端口不再连续。先预留所有现有端口（包括 REJECT），再从最低空位开始分配。
-	used := map[int]bool{}
-	for _, port := range s.Ports {
-		used[port] = true
-	}
-	nextPort := 31000
+	seen := map[string]bool{}
 	active := map[string]string{}
 	proxies := []nodeMap{}
 	// 不允许订阅指定 DIRECT、代理链或本地证书路径。内部名称与订阅名称隔离。
@@ -154,6 +154,7 @@ func makeConfig(s *feedState) ([]byte, int, error) {
 			return nil, 0, fmt.Errorf("%s 需要 Clash YAML，每个订阅最多 500 个节点", f.Name)
 		}
 		f.Count = 0
+		f.nodes = nil
 		for _, p := range feed.Proxies {
 			switch p["type"] {
 			case "http", "socks5", "ss", "ssr", "vmess", "vless", "trojan", "hysteria2", "tuic", "anytls", "snell":
@@ -164,38 +165,29 @@ func makeConfig(s *feedState) ([]byte, int, error) {
 			if strings.TrimSpace(name) == "" || len(name) > 100 || strings.ContainsRune(name, 0) {
 				return nil, 0, errors.New("节点名为空、重复或过长")
 			}
-			// 使用不会重复分配的订阅 ID 隔离同名节点，删除再添加不继承旧出口。
-			if f.ID != 0 {
-				name = fmt.Sprintf("\x00%d\x00%s", f.ID, name)
-			}
-			if active[name] != "" {
+			key := f.key(name)
+			if seen[key] {
 				return nil, 0, fmt.Errorf("%s 存在重复节点名", f.Name)
 			}
+			seen[key] = true
+			f.nodes = append(f.nodes, name)
 			f.Count++
+			// 端口表同时记录用户选择。导入、更新和重启都不会隐式开启新节点。
+			name = key
+			if s.Ports[name] == 0 {
+				continue
+			}
 			for _, key := range []string{"dialer-proxy", "interface-name", "routing-mark", "certificate", "private-key", "ca", "ca-str", "ip-version"} {
 				delete(p, key)
-			}
-			if s.Ports[name] == 0 {
-				if len(s.Ports) >= 2000 {
-					return nil, 0, errors.New("端口已满，请解除已删除订阅的账号绑定")
-				}
-				for used[nextPort] {
-					nextPort++
-				}
-				s.Ports[name] = nextPort
-				nextPort++
 			}
 			target := fmt.Sprintf("exit-%d", s.Ports[name])
 			p["name"] = target
 			active[name] = target
 			proxies = append(proxies, p)
 		}
-		if f.Count == 0 && (len(feed.Proxies) > 0 || len(s.Ports) == 0) {
+		if f.Count == 0 {
 			return nil, 0, fmt.Errorf("%s 没有支持的节点", f.Name)
 		}
-	}
-	if len(active) == 0 && len(s.Ports) == 0 && len(s.Feeds) > 0 {
-		return nil, 0, errors.New("未找到支持的 proxies 节点")
 	}
 	listeners := []nodeMap{}
 	for name, port := range s.Ports {
@@ -214,36 +206,44 @@ type portReclaimer interface {
 	ReclaimDesktopPorts(context.Context, []int, string) (map[int]bool, error)
 }
 
-// 只回收整个订阅已删除的端口。订阅中暂时消失的节点仍可在下次更新恢复原绑定。
-// 使用副本，避免后续内核验证失败时污染内存中正在运行的端口表。
-func (s *feedState) reclaim(svc service.AdminService) bool {
-	if s.YAML != "" || len(s.Ports) == 0 {
-		return false
+// 保留旧单订阅键。其他来源用不可复用的 ID 隔离同名节点。
+func (f subscription) key(name string) string {
+	if f.ID == 0 {
+		return name
 	}
+	return fmt.Sprintf("\x00%d\x00%s", f.ID, name)
+}
+
+// 消失的节点只有在解绑后才能回收，否则旧账号可能误用复用此端口的新出口。
+func (s *feedState) reclaim(svc service.AdminService) (bool, error) {
 	live := map[string]bool{}
 	for _, f := range s.Feeds {
-		live[fmt.Sprint(f.ID)] = true
+		for _, name := range f.nodes {
+			live[f.key(name)] = true
+		}
 	}
 	candidates := []int{}
 	for key, port := range s.Ports {
-		id := "0"
-		if parts := strings.Split(key, "\x00"); len(parts) == 3 {
-			id = parts[1]
-		}
-		if !live[id] {
+		if (s.disable == "" && (!s.Manual || !live[key])) || key == s.disable {
 			candidates = append(candidates, port)
 		}
 	}
 	if len(candidates) == 0 {
-		return false
+		return false, nil
 	}
 	repo, ok := svc.(portReclaimer)
 	if !ok {
-		return false
+		return false, errors.New("无法检查代理引用")
 	}
 	free, err := repo.ReclaimDesktopPorts(context.Background(), candidates, s.Password)
-	if err != nil || len(free) == 0 {
-		return false
+	if err != nil {
+		return false, errors.New("无法检查代理引用")
+	}
+	if s.disable != "" && !free[s.Ports[s.disable]] {
+		return false, errors.New("该节点仍被账号或备用代理引用，请先解除绑定再停用")
+	}
+	if len(free) == 0 {
+		return false, nil
 	}
 	keep := map[string]int{}
 	for k, v := range s.Ports {
@@ -252,16 +252,29 @@ func (s *feedState) reclaim(svc service.AdminService) bool {
 		}
 	}
 	s.Ports = keep
-	return true
+	return true, nil
 }
 
 func (e *engine) apply(s feedState, svc service.AdminService) error {
-	s.reclaim(svc)
+	s.Feeds = append([]subscription(nil), s.Feeds...)
 	cfg, n, err := makeConfig(&s)
 	if err != nil {
 		return err
 	}
 
+	// 先解析所有来源，再按数据库引用回收。解析失败时不删除仍在使用的记录。
+	changed, err := s.reclaim(svc)
+	if err != nil {
+		return err
+	}
+	s.Manual = true
+	s.disable = ""
+	if changed {
+		cfg, n, err = makeConfig(&s)
+		if err != nil {
+			return err
+		}
+	}
 	bin := os.Getenv("MIHOMO_BIN")
 	if err = os.WriteFile("core.next", cfg, 0600); err != nil {
 		return err
@@ -290,6 +303,9 @@ func (e *engine) apply(s feedState, svc service.AdminService) error {
 	e.feedState = s
 	if len(s.Ports) == 0 {
 		e.status = "尚未导入订阅"
+		if len(s.Feeds) > 0 {
+			e.status = "尚未启用节点，不占用代理端口"
+		}
 		return nil
 	}
 	// 端口预检避免把其它进程的监听误认为是当前订阅的代理。
@@ -358,13 +374,13 @@ func (e *engine) apply(s feedState, svc service.AdminService) error {
 			return errors.New("代理入库失败，请检查端口冲突")
 		}
 	}
-	e.status = fmt.Sprintf("%d 个可用配置 · %d 个已移除并阻断", n, len(s.Ports)-n)
+	e.status = fmt.Sprintf("%d 个已启用 · %d 个已移除并阻断", n, len(s.Ports)-n)
 	return nil
 }
 
 type feedRequest struct {
-	Action, URL, YAML, Name string
-	ID                      *int
+	Action, URL, YAML, Name, Node string
+	ID                            *int
 }
 
 // 修改副本后再生成完整配置。某个订阅下载或解析失败时，其余订阅与上次成功配置不变。
@@ -400,6 +416,42 @@ func (s feedState) change(req feedRequest) (feedState, error) {
 	}
 	f := &s.Feeds[idx]
 	switch req.Action {
+	case "enable", "disable":
+		// 只接受已解析的节点名称，避免过期页面为已移除的节点分配端口。
+		for _, name := range f.nodes {
+			if name != req.Node {
+				continue
+			}
+			key := f.key(name)
+			if req.Action == "disable" {
+				if ports[key] != 0 {
+					s.disable = key
+				}
+				return s, nil
+			}
+			if ports[key] != 0 {
+				return s, nil
+			}
+			used := map[int]bool{}
+			for _, port := range ports {
+				used[port] = true
+			}
+			// 已移除但仍有引用的端口也在表中，不能分配给新出口。
+			for port := 31000; port < 33000; port++ {
+				if used[port] {
+					continue
+				}
+				ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))
+				if err != nil {
+					continue
+				}
+				ln.Close()
+				ports[key] = port
+				return s, nil
+			}
+			return s, errors.New("没有可用的本机代理端口")
+		}
+		return s, errors.New("未找到节点，请刷新页面")
 	case "delete":
 		s.Feeds = append(s.Feeds[:idx], s.Feeds[idx+1:]...)
 		return s, nil
@@ -428,7 +480,7 @@ func (h *ProxyHandler) syncFeed(req feedRequest) string {
 	if err == nil {
 		err = core.apply(s, h.adminService)
 	}
-	if req.ID != nil {
+	if req.ID != nil && req.Action != "enable" && req.Action != "disable" {
 		id := *req.ID
 		if err == nil {
 			delete(core.failures, id)
@@ -466,7 +518,7 @@ func (h *ProxyHandler) RegisterCore(group *gin.RouterGroup) {
 			core.Lock()
 			// 账号稍后解绑时也要自动回收。无变更时不重启内核。
 			candidate := core.feedState
-			if candidate.reclaim(h.adminService) {
+			if changed, err := candidate.reclaim(h.adminService); err == nil && changed {
 				if err := core.apply(candidate, h.adminService); err != nil {
 					core.status = err.Error()
 				}
@@ -496,7 +548,11 @@ func (h *ProxyHandler) RegisterCore(group *gin.RouterGroup) {
 		}
 		feeds := []gin.H{}
 		for _, f := range core.Feeds {
-			feeds = append(feeds, gin.H{"id": f.ID, "name": f.Name, "auto": f.URL != "", "updated": f.Updated, "count": f.Count, "error": core.failures[f.ID]})
+			nodes := []gin.H{}
+			for _, name := range f.nodes {
+				nodes = append(nodes, gin.H{"name": name, "port": core.Ports[f.key(name)]})
+			}
+			feeds = append(feeds, gin.H{"nodes": nodes, "id": f.ID, "name": f.Name, "auto": f.URL != "", "updated": f.Updated, "count": f.Count, "error": core.failures[f.ID]})
 		}
 		response.Success(c, gin.H{"running": core.alive(), "status": core.status, "feeds": feeds, "error": msg})
 	}

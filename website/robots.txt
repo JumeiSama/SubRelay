@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://subrelay.luxsylva.tech/sitemap.xml
