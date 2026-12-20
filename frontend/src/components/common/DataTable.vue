@@ -1,5 +1,78 @@
 <template>
-  <div v-if="!isDesktopViewport" class="space-y-3">
+  <!-- Mac 用同一组插槽重排字段，保留现有的权限、选择、虚拟滚动和服务端排序逻辑。 -->
+  <div v-if="records" ref="tableWrapperRef" class="table-wrapper mac-records" :data-layout="desktopLayout">
+    <div class="record-toolbar" v-if="$slots['header-select'] || $slots['record-tools'] || sortOptions.length">
+      <label v-if="$slots['header-select']" class="record-select">
+        <slot name="header-select" />{{ t('common.selectAll') }}
+      </label>
+      <slot name="record-tools" />
+      <div class="record-sort" v-if="sortOptions.length">
+        <label>
+          {{ t('common.recordSort') }}
+          <select :value="sortKey" @change="handleSort(($event.target as HTMLSelectElement).value)">
+            <option disabled value="">{{ t('common.recordDefault') }}</option>
+            <option v-for="field in sortOptions" :key="field.key" :value="field.key">{{ field.label }}</option>
+          </select>
+        </label>
+        <button v-if="sortKey" type="button" @click="handleSort(sortKey)"
+          :title="t(sortOrder === 'asc' ? 'common.recordAscending' : 'common.recordDescending')"
+          :aria-label="t(sortOrder === 'asc' ? 'common.recordDescending' : 'common.recordAscending')">
+          {{ sortOrder === 'asc' ? '↑' : '↓' }}
+        </button>
+      </div>
+    </div>
+    <p v-if="loading" role="status" class="record-empty">{{ t('common.loading') }}</p>
+    <div v-else-if="!sortedData.length" class="record-empty">
+      <slot name="empty"><Icon name="inbox" size="xl" />{{ t('empty.noData') }}</slot>
+    </div>
+    <template v-else>
+      <div v-if="virtualPaddingTop" :style="{ height: virtualPaddingTop + 'px' }" />
+      <article v-for="item in renderRows" :key="resolveRowKey(item.row, item.index)"
+        :data-row-id="resolveRowKey(item.row, item.index)" :data-index="item.index"
+        :ref="item.measure ? measureElement : undefined"
+        class="mac-record" :class="{ 'cursor-pointer': clickableRows }"
+        @click="clickableRows && emit('rowClick', item.row)">
+        <div class="record-main">
+          <label v-if="$slots['cell-select']" class="record-check" @click.stop>
+            <slot name="cell-select" :row="item.row" />
+            <span class="sr-only">{{ t('common.recordSelect') }} · {{ item.row.name }}</span>
+          </label>
+          <div v-for="(fields, section) in records.sections" :key="section" :class="'record-zone zone-' + section">
+            <div v-for="field in fields" :key="field.key" class="record-field" :data-field="field.key">
+              <span :class="inlineLabels.has(field.key) ? 'record-caption' : 'sr-only'">{{ field.label }}</span>
+              <div class="record-value">
+                <slot :name="'cell-' + field.key" :row="item.row" :value="item.row[field.key]" :expanded="true">
+                  {{ field.formatter ? field.formatter(item.row[field.key], item.row) : item.row[field.key] }}
+                </slot>
+              </div>
+            </div>
+            <button v-if="section === 0 && records.details.length" type="button" class="record-more"
+              :aria-expanded="expandedRecords.has(resolveRowKey(item.row, item.index))"
+              @click.stop="toggleRecord(resolveRowKey(item.row, item.index))">
+              <Icon name="chevronRight" size="xs" />{{ t('common.recordDetails') }}
+            </button>
+            <button v-if="section === 3 && clickableRows" class="record-more"
+              @click.stop="emit('rowClick', item.row)">{{ t('common.recordOpen') }}</button>
+          </div>
+        </div>
+        <dl v-if="records.details.length && expandedRecords.has(resolveRowKey(item.row, item.index))"
+          class="record-details" @click.stop>
+          <div v-for="field in records.details" :key="field.key" :data-field="field.key">
+            <dt class="record-caption">
+              <slot :name="'header-' + field.key" :column="field">{{ field.label }}</slot>
+            </dt>
+            <dd>
+              <slot :name="'cell-' + field.key" :row="item.row" :value="item.row[field.key]" :expanded="true">
+                {{ field.formatter ? field.formatter(item.row[field.key], item.row) : item.row[field.key] }}
+              </slot>
+            </dd>
+          </div>
+        </dl>
+      </article>
+      <div v-if="virtualPaddingBottom" :style="{ height: virtualPaddingBottom + 'px' }" />
+    </template>
+  </div>
+  <div v-else-if="!isDesktopViewport" class="space-y-3">
     <template v-if="loading">
       <div v-for="i in 5" :key="i" class="rounded-lg border border-gray-200 bg-white p-4 dark:border-dark-700 dark:bg-dark-900">
         <div class="space-y-3">
@@ -266,6 +339,8 @@
 import { computed, ref, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { useVirtualizer, observeElementRect as observeElementRectDefault } from '@tanstack/vue-virtual'
 import { useI18n } from 'vue-i18n'
+import { isDesktop as isMacApp } from '@/desktop'
+import { organizeRecord, type DesktopLayout } from './desktopRecords'
 import type { Column } from './types'
 import Icon from '@/components/icons/Icon.vue'
 
@@ -430,6 +505,7 @@ onUnmounted(() => {
 })
 
 interface Props {
+  desktopLayout?: DesktopLayout
   columns: Column[]
   data: any[]
   loading?: boolean
@@ -483,6 +559,18 @@ const props = withDefaults(defineProps<Props>(), {
   selectable: false,
   selectedKeys: () => []
 })
+
+// 仅桌面端主列表采用分区记录。弹窗内的短表格及服务器版沿用原布局。
+const records = computed(() => isMacApp && props.desktopLayout
+  ? organizeRecord(props.desktopLayout, props.columns) : null)
+const sortOptions = computed(() => props.columns.filter(column => column.sortable))
+const inlineLabels = new Set(['capacity', 'priority', 'schedulable', 'account_count', 'current_concurrency', 'last_used_at', 'latency'])
+// 跟随稳定 ID 而非行号，排序或虚拟滚动后仍能准确展开原记录。
+const expandedRecords = ref(new Set<string | number>())
+function toggleRecord(key: string | number) {
+  if (expandedRecords.value.has(key)) expandedRecords.value.delete(key)
+  else expandedRecords.value.add(key)
+}
 
 const sortKey = ref<string>('')
 const sortOrder = ref<'asc' | 'desc'>('asc')

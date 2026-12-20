@@ -1,5 +1,14 @@
 export default {
   common: {
+    showUsageCharts: 'Show Charts',
+    hideUsageCharts: 'Hide Charts',
+    recordSort: 'Sort by',
+    recordDefault: 'Default',
+    recordAscending: 'Ascending',
+    recordDescending: 'Descending',
+    recordDetails: 'Details',
+    recordOpen: 'View request',
+    recordSelect: 'Select',
     loading: 'Loading...',
     submitting: 'Submitting...',
     justNow: 'just now',

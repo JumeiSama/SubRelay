@@ -1,0 +1,353 @@
+/* 只在 Mac 启动时设置根标记，让传送到 body 的菜单、对话框也使用同一套材质。
+   列表用不透明底色，只有浮于内容上方的工具栏使用背景模糊。 */
+html.subrelay {
+  color-scheme: light;
+  --danger: #ae2020;
+  --canvas: #f6f6f8;
+  --pane: #fff;
+  --rail: #ebeef3;
+  --ink: #1c1c1e;
+  --secondary: #535862;
+  --line: #dcdde2;
+  --accent: #0055b7;
+  --action: #0064d8;
+  --tint: #dceafa;
+  --hover: #f2f5f9;
+  --track: #e1e5eb;
+  --side: 186px;
+  --inset: clamp(16px, 1.65vw, 30px);
+  font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+}
+html.subrelay.dark {
+  color-scheme: dark;
+  --danger: #ff9992;
+  --canvas: #1c1c1e;
+  --pane: #252527;
+  --rail: #202125;
+  --ink: #f5f5f7;
+  --secondary: #b7b9c2;
+  --line: #404044;
+  --accent: #79baff;
+  --action: #0064d8;
+  --tint: #193959;
+  --hover: #303035;
+  --track: #49494e;
+}
+.subrelay body, .subrelay #app > .min-h-screen, .subrelay .workspace {
+  color: var(--ink);
+  background: var(--canvas);
+  font-family: inherit;
+  font-size: .8125rem;
+  letter-spacing: normal;
+}
+.subrelay .bg-mesh-gradient { background: none }
+.subrelay .rail-only { --side: 60px }
+.subrelay .sidebar {
+  width: var(--side);
+  background: var(--rail);
+  border-color: var(--line);
+}
+.subrelay .sidebar-header { height: 60px; padding: 0 17px; gap: 10px; border: none }
+.subrelay .sidebar-header-collapsed { gap: 0; padding: 0; justify-content: center }
+.subrelay .sidebar .sidebar-logo { width: 28px; height: 28px; min-width: 28px; flex-basis: 28px; border-radius: 7px; box-shadow: none }
+.subrelay .sidebar-brand-title { font-size: 1rem; font-weight: 650; color: var(--ink); letter-spacing: -.025em }
+.subrelay .sidebar-nav, .subrelay .sidebar > .mt-auto { padding: 10px; border-color: var(--line) }
+.subrelay .sidebar-link {
+  padding: 8px 10px;
+  border-radius: 8px;
+  gap: 10px;
+  margin: 1px 0 3px;
+  color: var(--ink);
+  font-size: .84375rem;
+  font-weight: 450;
+}
+.subrelay .sidebar-link-collapsed { justify-content: center; gap: 0 }
+.subrelay .sidebar-link svg { width: 18px; height: 18px; color: var(--accent) }
+.subrelay .sidebar-link:hover { background: var(--hover) }
+.subrelay .sidebar-link-active, .subrelay .sidebar-link-active:hover { background: var(--tint); color: var(--accent); font-weight: 600 }
+.subrelay .sidebar > .mt-auto .sidebar-link, .subrelay .sidebar > .mt-auto svg { color: var(--secondary) }
+@media (min-width: 1024px) {
+  .subrelay .workspace { margin-left: var(--side) }
+}
+.subrelay .workspace > header {
+  background: var(--canvas);
+  background: color-mix(in srgb, var(--canvas) 88%, transparent);
+  backdrop-filter: saturate(140%) blur(18px);
+  border-color: var(--line);
+  box-shadow: none;
+}
+.subrelay .workspace > header > div { height: 58px; padding-inline: var(--inset) }
+.subrelay .workspace .page-heading { display: block }
+.subrelay .page-heading h1 { font-size: 1.1875rem; letter-spacing: -.025em; color: var(--ink) }
+.subrelay .workspace main { padding: 16px var(--inset) 12px }
+.subrelay .workspace .table-page-layout {
+  height: calc(100dvh - 87px);
+  gap: 12px;
+}
+.subrelay .workspace .table-page-layout .layout-section-scrollable {
+  flex: 1 0 230px;
+  min-height: 230px;
+}
+.subrelay .workspace .table-page-layout .table-scroll-container {
+  display: flex;
+  height: 100%;
+  overflow: hidden;
+}
+html.subrelay .workspace .card, .subrelay .relay-feeds, .subrelay .modal-content {
+  background: var(--pane);
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  box-shadow: 0 1px 2px #00000006;
+}
+.subrelay .modal-content { box-shadow: 0 20px 80px #0003; border-radius: 16px }
+.subrelay .modal-content .modal-header, .subrelay .modal-content .modal-footer {
+  background: var(--pane);
+  border-color: var(--line);
+  padding: 14px 20px;
+  flex-wrap: wrap;
+}
+.subrelay .modal-title { font-size: 1rem; font-weight: 600 }
+.subrelay .modal-overlay { background: #0005 }
+.subrelay .btn, html.subrelay body button.select-trigger, .subrelay .input {
+  border-radius: 8px;
+  font-size: .8125rem;
+  line-height: 1.35;
+  min-height: 32px;
+  padding-block: 6px;
+  box-shadow: none;
+  transition: background-color .14s, border-color .14s;
+}
+.subrelay .btn { padding-inline: 12px; gap: 6px; font-weight: 500 }
+.subrelay .btn svg { width: 15px; height: 15px }
+.subrelay .input, html.subrelay body button.select-trigger, .subrelay .btn-secondary, .subrelay .select-dropdown-portal {
+  background: var(--pane);
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+html.subrelay.dark body button.select-trigger { background: var(--pane); color: var(--ink); border-color: var(--line) }
+html.subrelay body button.select-trigger { padding-inline: 10px; gap: 4px }
+html.subrelay body button.select-trigger-open { border-color: var(--accent) }
+html.subrelay body button.select-trigger-error { border-color: var(--danger) }
+.subrelay .select-trigger .select-icon { margin-left: 4px }
+.subrelay .input::placeholder { color: var(--secondary) }
+.subrelay .btn-primary { background: var(--action); color: #fff; border-color: transparent }
+.subrelay .btn-primary:enabled:hover { background: #0057bd }
+.subrelay .btn-secondary:enabled:hover, .subrelay .select-trigger:enabled:hover { background: var(--hover); border-color: var(--secondary) }
+.subrelay input[type=checkbox] { height: 15px; width: 15px; flex: none; accent-color: var(--action); cursor: pointer }
+.subrelay :is(button, a, input, textarea, select, [tabindex]):focus-visible { outline: 2px solid var(--accent) !important; outline-offset: 2px }
+.subrelay button:enabled { cursor: pointer }
+.subrelay .workspace :is(.text-gray-400, .text-gray-500, .text-dark-400, .text-dark-500) { color: var(--secondary) }
+.subrelay.dark .workspace :is(.dark\:text-gray-300, .dark\:text-gray-400, .dark\:text-dark-400, .dark\:text-dark-500) { color: var(--secondary) }
+.subrelay .workspace :is(.text-primary-500, .text-primary-600, .text-primary-700) { color: var(--accent) }
+.subrelay .workspace .text-sm { font-size: .8125rem }
+.subrelay .workspace .account-tools { flex-direction: column; gap: 9px; align-items: stretch }
+.subrelay .account-filters { display: grid; grid-template-columns: minmax(170px,1.55fr) 1fr 1fr 1fr 1.26fr 1fr; gap: 8px }
+.subrelay .account-filters > * { grid-column: auto; width: 100%; min-width: 0 }
+.subrelay .account-commands { gap: 8px }
+.subrelay .account-commands > .btn-primary { margin-left: auto }
+.subrelay .account-bulk {
+  background: var(--pane);
+  padding: 9px 14px;
+  margin: 0;
+  gap: 8px;
+  border-radius: 0;
+  border-bottom: 1px solid var(--line);
+}
+.subrelay .account-bulk, .subrelay .account-bulk > div { flex-wrap: wrap }
+.subrelay .account-bulk .btn { min-height: 27px; font-size: .75rem; padding: 4px 9px }
+.subrelay .account-bulk .btn-primary { background: var(--tint); color: var(--accent) }
+.subrelay .account-bulk .btn-primary:hover { background: var(--action); color: white }
+.subrelay .page-controls { padding: 0 3px; border: 0; background: transparent }
+.subrelay .page-controls > div, .subrelay .page-controls > div > div { flex-wrap: wrap; gap: 6px }
+.subrelay .page-controls nav { box-shadow: none }
+.subrelay .page-controls nav button { padding-block: 5px; background: var(--pane); border-color: var(--line); color: var(--ink) }
+.subrelay .page-controls nav button:is([aria-current=page],:enabled:hover) { background: var(--tint); color: var(--accent) }
+.subrelay .account-bulk > div > span.font-medium { color: var(--ink) }
+.subrelay .account-bulk :is(.btn-success,.btn-warning,.btn-danger), .subrelay .relay-feeds + div .btn-danger {
+  background: var(--pane);
+  border: 1px solid var(--line);
+  color: var(--ink);
+}
+.subrelay .account-bulk .btn-danger, .subrelay .relay-feeds + div .btn-danger { color: var(--danger) }
+.subrelay .account-bulk .btn:enabled:hover { background: var(--hover); color: var(--accent) }
+.subrelay .account-bulk .btn-danger:enabled:hover { color: var(--danger) }
+.subrelay .relay-feeds + div { gap: 8px }
+.subrelay .relay-feeds + div > .flex-1 { flex-basis: 620px }
+.subrelay .relay-feeds + div > .flex-1 .btn-primary { margin-left: auto }
+.subrelay .relay-feeds + div .btn svg { margin: 0 }
+.subrelay .relay-feeds :is(.border-t, .border-b) { border-color: var(--line) }
+.subrelay .relay-feeds label:has(input:checked) { background: var(--tint) }
+.subrelay .relay-feeds .text-red-500 { color: var(--danger) }
+.subrelay .relay-feeds { padding: 14px 16px }
+.subrelay .relay-feeds label { overflow-wrap: anywhere }
+.subrelay .relay-feeds input[type=search] { background: var(--canvas) }
+
+/* 一套可比较的纵向列表。按列表自身的宽度折行，侧栏切换不会遮盖账号或用量。
+   固定的只有排序操作栏，避免横向冻结列覆盖长文本。 */
+.subrelay .mac-records {
+  container: records / inline-size;
+  max-width: 100%;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+  background: var(--pane);
+}
+.subrelay .table-page-layout .mac-records { flex: 1 1 0; min-height: 0 }
+.subrelay .mac-records:not(.table-page-layout *) { max-height: 68vh }
+.subrelay .record-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding: 5px 16px;
+  background: var(--hover);
+  border-bottom: 1px solid var(--line);
+  font-size: .75rem;
+  color: var(--secondary);
+}
+.subrelay :is(.record-select, .record-sort, .record-sort label, .record-check) { display: flex; align-items: center; gap: 9px; min-height: 26px }
+.subrelay .record-select, .subrelay .record-check { cursor: pointer }
+.subrelay .record-toolbar > button { color: var(--accent); min-height: 26px }
+.subrelay .record-toolbar > button:hover { text-decoration: underline }
+.subrelay .record-sort { margin-left: auto; gap: 3px }
+.subrelay .record-sort select, .subrelay .record-sort button { background: transparent; color: var(--ink); font: inherit; padding: 3px; min-height: 26px; border-radius: 6px; cursor: pointer }
+.subrelay .record-sort button { font-size: 1rem; padding: 0; min-width: 28px }
+.subrelay .record-sort :is(button,select):hover { background: var(--tint) }
+.subrelay .mac-record { border-bottom: 1px solid var(--line); overflow-wrap: anywhere }
+.subrelay .mac-record:last-child { border-bottom: 0 }
+.subrelay .mac-record:hover { background: var(--hover) }
+.subrelay .mac-record:has(.record-check input:checked) { background: var(--tint) }
+.subrelay .record-main {
+  display: grid;
+  grid-template-columns: minmax(0,1.35fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1.18fr);
+  padding: 12px 16px;
+  gap: clamp(12px, 1.6cqi, 28px);
+  align-items: center;
+}
+.subrelay [data-layout=accounts] .record-main { grid-template-columns: 16px minmax(0,1.05fr) minmax(156px,.62fr) minmax(0,1.3fr) 122px }
+.subrelay [data-layout=proxies] .record-main { grid-template-columns: 16px minmax(0,1.55fr) minmax(0,1fr) minmax(0,.85fr) minmax(192px,1.1fr) }
+.subrelay .record-zone { display: flex; flex-direction: column; gap: 4px; align-items: stretch; min-width: 0 }
+.subrelay .record-field { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 9px }
+.subrelay .record-value { min-width: 0; max-width: 100%; flex: 1 1 auto }
+.subrelay [data-layout=accounts] .zone-0 {
+  flex-flow: row wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+/* 邮箱独占一行。平台和方案可成对换行，编号、分组及详情共用最后一行。 */
+.subrelay [data-layout=accounts] .zone-0 :is([data-field=name],[data-field=platform_type]) { flex-basis: 100% }
+.subrelay [data-layout=accounts] .zone-0 [data-field=id] { order: 1 }
+.subrelay [data-layout=accounts] .zone-0 .record-more { order: 2 }
+.subrelay .platform-type { flex-flow: row wrap; align-items: center; gap: 4px }
+.subrelay .platform-type > .inline-flex { flex-wrap: wrap }
+.subrelay .platform-type > .inline-flex > span { background: var(--hover); color: var(--ink); padding: 2px 5px }
+.subrelay .platform-type > div:last-child { font-size: .75rem }
+.subrelay .record-zone :is([data-field=capacity],[data-field=latency],[data-field=priority]) .record-value { flex: 0 1 auto }
+.subrelay .record-zone [data-field=priority] button { opacity: 1 }
+.subrelay .record-zone [data-field=priority] .inline-flex { background: var(--canvas); height: 24px }
+.subrelay .record-caption { font-size: .75rem; color: var(--secondary) }
+.subrelay .record-zone .truncate:not(.sr-only) { overflow-wrap: anywhere; white-space: normal; overflow: visible }
+.subrelay .record-zone [data-field=name] :is(span, a).font-medium,
+.subrelay .record-zone [data-field=model] .font-medium { font-size: .90625rem; font-weight: 600; letter-spacing: -.01em; color: var(--ink) }
+.subrelay .record-zone [data-field=status] .flex, .subrelay .record-zone [data-field=tokens] .flex { flex-wrap: wrap }
+.subrelay .record-zone [data-field=actions] .record-value > div { justify-content: flex-end; flex-wrap: wrap; gap: 4px }
+.subrelay .record-zone [data-field=actions] button { min-width: 34px; min-height: 32px; padding: 5px; border-radius: 7px; gap: 4px }
+.subrelay .record-zone [data-field=actions] button:hover { color: var(--accent); background: var(--tint) }
+.subrelay .record-zone [data-field=actions] button span { font-size: .6875rem }
+.subrelay [role=switch][aria-checked=true] { background: var(--action) }
+.subrelay .record-more {
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+  color: var(--accent);
+  font-size: .75rem;
+  width: fit-content;
+  min-height: 24px;
+}
+.subrelay .record-more:hover { text-decoration: underline }
+.subrelay .record-more[aria-expanded=true] svg { transform: rotate(90deg) }
+.subrelay .record-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(185px,100%),1fr)); gap: 14px; padding: 14px 24px; margin: 0 14px 12px; border-radius: 9px; background: var(--canvas) }
+.subrelay .record-details > div { min-width: 0 }
+.subrelay .record-details dt { margin-bottom: 4px }
+.subrelay .record-details dd .truncate { white-space: normal; overflow-wrap: anywhere }
+.subrelay .record-empty { display: grid; place-items: center; gap: 12px; padding: 52px 18px; color: var(--secondary) }
+/* 双时间窗共用刻度，百分比和重置倒计时始终紧邻进度条。统计项在窄列换行。 */
+.subrelay .window-meter { display: flex; flex-direction: column-reverse; gap: 3px; margin-bottom: 8px }
+.subrelay .window-track { gap: 8px; flex-wrap: wrap }
+.subrelay .window-track > div { height: 6px; flex: 1 1 52px; background: var(--track) }
+.subrelay .window-track > span { font-size: .75rem; line-height: 17px; white-space: nowrap }
+.subrelay .window-track > span.text-right { width: auto; min-width: 40px }
+.subrelay .window-track > span.text-right + span { min-width: 54px }
+.subrelay .window-track > .text-red-600 { color: var(--danger) }
+.subrelay .workspace [data-field=usage] button:not(:disabled) { color: var(--accent) }
+.subrelay .window-stats > div { display: flex; flex-wrap: wrap; gap: 2px 9px; font-size: .6875rem; color: var(--secondary) }
+.subrelay .window-stats span { padding: 0; background: none }
+.subrelay [data-field=usage] :is(button, time, div)[class*="text-[10px]"] { font-size: .6875rem }
+.subrelay [data-field=usage] button { min-height: 24px; padding-inline: 4px }
+@container records (max-width: 910px) {
+  .subrelay .record-main { grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start }
+  .subrelay [data-layout=accounts] .record-main, .subrelay [data-layout=proxies] .record-main {
+    grid-template-columns: 16px minmax(0,1fr) minmax(0,1.15fr);
+  }
+  .subrelay [data-layout=groups] .record-main { grid-template-columns: minmax(0,1.3fr) minmax(0,.75fr) minmax(0,1fr) minmax(0,1.5fr) }
+  .subrelay [data-layout=accounts] .record-main { row-gap: 6px }
+  .subrelay .record-check { grid-row: span 2; align-self: start }
+  .subrelay [data-layout=accounts] .zone-1 { grid-column: 2; grid-row: 2; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px 14px }
+  .subrelay [data-layout=accounts] .zone-2 { grid-column: 3; grid-row: 1 }
+  .subrelay [data-layout=accounts] .zone-3 { grid-column: 3; grid-row: 2; align-self: end }
+  .subrelay .record-zone [data-field=actions] .record-value > div { justify-content: start; gap: 8px }
+  .subrelay .record-zone [data-field=actions] button { flex-direction: row; padding-inline: 7px }
+}
+@container records (max-width: 570px) {
+  .subrelay .mac-records .mac-record .record-main { display: flex; flex-direction: column; align-items: stretch }
+}
+@media (max-width: 1150px) {
+  .subrelay .account-filters { grid-template-columns: repeat(3,minmax(0,1fr)) }
+}
+/* 筛选和命令随工作区变化。密钥页原本分开的插槽在桌面宽度共享首行。 */
+.subrelay .workspace .group-tools { flex-flow: row wrap; gap: 8px }
+.subrelay .group-tools > div:last-child { width: auto; margin-left: auto }
+.subrelay .group-tools > div:first-child, .subrelay .key-list .layout-section-fixed:nth-child(2) > div > div:first-child {
+  display: grid;
+  grid-template-columns: minmax(165px,1.5fr) repeat(2,minmax(115px,1fr));
+  max-width: 700px;
+  gap: 8px;
+}
+.subrelay .group-tools > div:first-child > *, .subrelay .key-list .layout-section-fixed:nth-child(2) > div > div:first-child > * { width: 100%; min-width: 0 }
+.subrelay .workspace .key-list {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  grid-template-rows: auto minmax(230px,1fr) auto;
+}
+.subrelay .key-list > :first-child { grid-area: 1/2 }
+.subrelay .key-list > :nth-child(2) { grid-area: 1/1 }
+.subrelay .key-list > :nth-child(n+3) { grid-column: 1/-1 }
+.subrelay .usage-page > * + * { margin-top: 14px }
+.subrelay .usage-page .grid { gap: 14px }
+.subrelay .usage-page .usage-charts { grid-template-columns: repeat(2,minmax(0,1fr)) }
+.subrelay .usage-page .usage-filters { padding: 14px 16px }
+.subrelay .usage-filters > div { gap: 12px }
+.subrelay .usage-filters > div > div:first-child { display: grid; flex-basis: 100%; grid-template-columns: repeat(auto-fit,minmax(135px,1fr)); gap: 10px }
+.subrelay .usage-filters > div > div:first-child > div { min-width: 0 }
+.subrelay .usage-filters > div > div:last-child { margin-left: auto; gap: 8px }
+.subrelay .usage-tabs { background: var(--track); padding: 3px; gap: 2px; width: fit-content; border: 0; border-radius: 9px }
+.subrelay .usage-tabs .tab { color: var(--ink); font-size: .8125rem; border-radius: 7px; padding: 5px 16px }
+.subrelay .usage-tabs .tab-active { background: var(--pane); box-shadow: 0 1px 3px #0002 }
+.subrelay .mac-record .code, .subrelay .record-zone [data-field=account_count] .bg-gray-100 { background: var(--hover); color: var(--accent) }
+.subrelay:not(.dark) .mac-record :is(.text-emerald-600,.text-green-600), .subrelay:not(.dark) .relay-feeds .text-green-600 { color: #006341 }
+.subrelay:not(.dark) .mac-record .text-amber-600 { color: #914700 }
+.subrelay:not(.dark) .mac-record .text-sky-600 { color: #005e95 }
+@media (min-width: 1520px) {
+  .subrelay .workspace .account-tools { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 16px }
+}
+@media (prefers-contrast: more) {
+  html.subrelay { --secondary: var(--ink); --line: var(--secondary) }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .subrelay .workspace > header { background: var(--canvas); backdrop-filter: none }
+}
+@media (prefers-reduced-motion: reduce) {
+  .subrelay *, .subrelay *::before, .subrelay *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important }
+}

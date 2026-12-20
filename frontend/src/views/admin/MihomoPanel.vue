@@ -1,5 +1,5 @@
 <template>
-  <section v-if="state" class="mb-3 rounded-xl border border-gray-200 p-4 dark:border-gray-700">
+  <section v-if="state" class="relay-feeds mb-3 rounded-xl border border-gray-200 p-4 dark:border-gray-700">
     <div class="flex flex-wrap items-center gap-3">
       <strong>Mihomo · {{ state.feeds.length }} 个订阅</strong>
       <span :class="state.running ? 'badge badge-success' : 'badge'">{{ state.running ? '运行中' : '未运行' }}</span>

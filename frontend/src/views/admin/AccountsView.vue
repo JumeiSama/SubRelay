@@ -2,8 +2,8 @@
   <AppLayout>
     <TablePageLayout>
       <template #filters>
-        <div class="flex flex-wrap-reverse items-start justify-between gap-3">
-          <AccountTableFilters
+        <div class="account-tools flex flex-wrap-reverse items-start justify-between gap-3">
+          <AccountTableFilters class="account-filters"
             v-model:searchQuery="params.search"
             :filters="params"
             :groups="groups"
@@ -11,7 +11,7 @@
             @change="debouncedReload"
             @update:searchQuery="debouncedReload"
           />
-          <AccountTableActions
+          <AccountTableActions class="account-commands"
             :loading="loading"
             @refresh="handleManualRefresh"
             @create="showCreate = true"
@@ -175,7 +175,7 @@
         </div>
       </template>
       <template #table>
-        <AccountBulkActionsBar
+        <AccountBulkActionsBar v-if="!isDesktop || selIds.length" class="account-bulk"
           :selected-ids="selIds"
           :total-results="pagination.total"
           :selecting-all="selectingAllResults"
@@ -193,6 +193,7 @@
         />
         <div ref="accountTableRef" class="flex min-h-0 flex-1 flex-col overflow-hidden" :aria-busy="loading" :inert="loading && accounts.length > 0">
         <DataTable
+          desktop-layout="accounts"
           ref="dataTableRef"
           :columns="cols"
           :data="accounts"
@@ -207,11 +208,25 @@
           :overscan="5"
           :virtualize-threshold="50"
         >
+          <!-- 没有勾选时，只保留对筛选结果的操作。选中账号后才展开整排批量工具，
+               为小窗口保留足够的记录高度，也明确区分当前页和全部结果。 -->
+          <template v-if="isDesktop" #record-tools>
+            <button v-if="!selIds.length && pagination.total" type="button" :disabled="selectingAllResults" @click="handleSelectAllResults">
+              {{ selectingAllResults ? t('admin.accounts.bulkActions.selectingAll')
+                : t('admin.accounts.bulkActions.selectAllResults', { count: pagination.total }) }}
+            </button>
+            <button v-if="!selIds.length" type="button" @click="openBulkEditFiltered">{{ t('admin.accounts.bulkEdit.submit') }}</button>
+            <span v-if="isColumnVisible('usage')" class="inline-flex items-center gap-1">
+              {{ t('admin.accounts.columns.usageWindows') }}
+              <HelpTooltip :content="t('admin.accounts.usageWindowsHint')" width-class="w-72" />
+            </span>
+          </template>
           <template #header-select>
             <input
               type="checkbox"
               class="h-4 w-4 cursor-pointer rounded border-gray-300 text-primary-600 focus:ring-primary-500"
               :checked="allVisibleSelected"
+              :indeterminate="!allVisibleSelected && accounts.some(row => isSelected(row.id))"
               @click.stop
               @change="toggleSelectAllVisible($event)"
             />
@@ -256,7 +271,7 @@
                 </button>
               </div>
               <span
-                v-if="accountDisplayEmail(row)"
+                v-if="accountDisplayEmail(row) && (!isDesktop || accountDisplayEmail(row).toLowerCase() !== String(value).toLowerCase())"
                 class="text-xs text-gray-500 dark:text-gray-400 truncate max-w-[200px]"
                 :title="accountDisplayEmail(row) + (row.parent_chatgpt_account_id ? ' · ' + row.parent_chatgpt_account_id : '')"
               >
@@ -305,7 +320,7 @@
             </div>
           </template>
           <template #cell-schedulable="{ row }">
-            <button @click="handleToggleSchedulable(row)" :disabled="togglingSchedulable === row.id" class="relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:focus:ring-offset-dark-800" :class="[row.schedulable ? 'bg-primary-500 hover:bg-primary-600' : 'bg-gray-200 hover:bg-gray-300 dark:bg-dark-600 dark:hover:bg-dark-500']" :title="row.schedulable ? t('admin.accounts.schedulableEnabled') : t('admin.accounts.schedulableDisabled')">
+            <button role="switch" :aria-checked="row.schedulable" :aria-label="t('admin.accounts.columns.schedulable')" @click="handleToggleSchedulable(row)" :disabled="togglingSchedulable === row.id" class="relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:focus:ring-offset-dark-800" :class="[row.schedulable ? 'bg-primary-500 hover:bg-primary-600' : 'bg-gray-200 hover:bg-gray-300 dark:bg-dark-600 dark:hover:bg-dark-500']" :title="row.schedulable ? t('admin.accounts.schedulableEnabled') : t('admin.accounts.schedulableDisabled')">
               <span class="pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out" :class="[row.schedulable ? 'translate-x-4' : 'translate-x-0']" />
             </button>
           </template>

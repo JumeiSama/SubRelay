@@ -9,6 +9,7 @@ import { useAppStore } from '@/stores/app'
 import { updateFavicon } from '@/utils/branding'
 import { isIOSDevice } from '@/utils/device'
 import './style.css'
+import './styles/mac.css'
 
 function initIOSViewportZoomFix() {
   // iOS Safari 在输入框字号小于 16px 时聚焦会自动放大页面，且失焦后不会恢复。
@@ -25,6 +26,15 @@ function initIOSViewportZoomFix() {
 }
 
 function initThemeClass() {
+  // 本机窗口由应用生命周期统一跟随系统，路由切换不会重复添加监听器。
+  // 保留旧主题偏好供服务器页面使用，桌面端不再额外保存一份外观状态。
+  if (isDesktop) {
+    const system = window.matchMedia('(prefers-color-scheme: dark)')
+    const sync = () => document.documentElement.classList.toggle('dark', system.matches)
+    sync()
+    system.addEventListener('change', sync)
+    return
+  }
   const savedTheme = localStorage.getItem('theme')
   const shouldUseDark =
     savedTheme === 'dark' ||
@@ -34,6 +44,7 @@ function initThemeClass() {
 
 async function bootstrap() {
   // Apply theme class globally before app mount to keep all routes consistent.
+  if (isDesktop) document.documentElement.classList.add('subrelay')
   initThemeClass()
   initIOSViewportZoomFix()
 

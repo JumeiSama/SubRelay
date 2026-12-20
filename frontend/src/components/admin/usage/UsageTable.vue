@@ -18,6 +18,7 @@
     </div>
     <div class="overflow-auto">
       <DataTable
+        desktop-layout="usage"
         :columns="columns"
         :data="data"
         :loading="loading"

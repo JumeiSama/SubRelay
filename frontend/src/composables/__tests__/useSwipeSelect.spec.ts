@@ -2,45 +2,31 @@ import { describe, it, expect } from 'vitest'
 
 import { findRowIndexByDomPosition } from '../useSwipeSelect'
 
-/**
- * Build a fake scroll element whose `tbody tr[data-index]` rows expose stubbed
- * vertical rects, so we can exercise findRowIndexByDomPosition without a real DOM.
- * `index` is the value placed in the row's data-index attribute (its absolute
- * position in the sorted data), which need not equal the array position.
- */
-function makeScrollEl(rows: Array<{ index: number; top: number; bottom: number }>): Element {
-  const trs = rows.map((r) => ({
-    getAttribute: (name: string) => (name === 'data-index' ? String(r.index) : null),
-    getBoundingClientRect: () => ({
-      top: r.top,
-      bottom: r.bottom,
-      left: 0,
-      right: 0,
-      width: 0,
-      height: r.bottom - r.top,
-      x: 0,
-      y: r.top,
-      toJSON: () => ({})
-    })
-  })) as unknown as HTMLElement[]
-
-  return {
-    querySelectorAll: (sel: string) =>
-      (sel === 'tbody tr[data-index]' ? trs : []) as unknown as NodeListOf<Element>
-  } as unknown as Element
+// 使用真实 DOM 匹配行，仅模拟 JSDOM 不提供的几何位置。这样同一组边界测试
+// 可以覆盖桌面分区记录和旧表格，也能发现选择器漏掉其中一种布局的回归。
+function makeScrollEl(rows: Array<{ index: number; top: number; bottom: number }>, records = false): Element {
+  const root = document.createElement(records ? 'div' : 'tbody')
+  for (const { index, top, bottom } of rows) {
+    const row = document.createElement(records ? 'article' : 'tr')
+    if (records) row.className = 'mac-record'
+    row.dataset.index = String(index)
+    row.getBoundingClientRect = () => new DOMRect(0, top, 100, bottom - top)
+    root.appendChild(row)
+  }
+  return root
 }
 
-describe('findRowIndexByDomPosition (swipe-select full-render fallback)', () => {
+describe.each([false, true])('findRowIndexByDomPosition (Mac records = %s)', (records) => {
   // Variable row heights on purpose — the third row is taller.
   const rows = [
     { index: 0, top: 100, bottom: 200 },
     { index: 1, top: 200, bottom: 300 },
     { index: 2, top: 300, bottom: 450 }
   ]
-  const el = makeScrollEl(rows)
+  const el = makeScrollEl(rows, records)
 
   it('returns -1 when no rows are rendered', () => {
-    expect(findRowIndexByDomPosition(makeScrollEl([]), 250)).toBe(-1)
+    expect(findRowIndexByDomPosition(makeScrollEl([], records), 250)).toBe(-1)
   })
 
   it('locates the row whose rect contains the Y coordinate', () => {
@@ -58,7 +44,7 @@ describe('findRowIndexByDomPosition (swipe-select full-render fallback)', () => 
     const gapped = makeScrollEl([
       { index: 0, top: 100, bottom: 180 },
       { index: 1, top: 220, bottom: 300 }
-    ])
+    ], records)
     expect(findRowIndexByDomPosition(gapped, 190)).toBe(0) // 10px from row0.bottom vs 30px from row1.top
     expect(findRowIndexByDomPosition(gapped, 215)).toBe(1) // 35px from row0.bottom vs 5px from row1.top
   })
@@ -67,7 +53,7 @@ describe('findRowIndexByDomPosition (swipe-select full-render fallback)', () => 
     const remapped = makeScrollEl([
       { index: 5, top: 100, bottom: 200 },
       { index: 9, top: 200, bottom: 300 }
-    ])
+    ], records)
     expect(findRowIndexByDomPosition(remapped, 150)).toBe(5)
     expect(findRowIndexByDomPosition(remapped, 250)).toBe(9)
   })

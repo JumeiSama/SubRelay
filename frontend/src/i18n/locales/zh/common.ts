@@ -1,5 +1,14 @@
 export default {
   common: {
+    showUsageCharts: '展开图表',
+    hideUsageCharts: '收起图表',
+    recordSort: '排序',
+    recordDefault: '默认',
+    recordAscending: '升序',
+    recordDescending: '降序',
+    recordDetails: '详细信息',
+    recordOpen: '查看请求',
+    recordSelect: '选择',
     loading: '加载中...',
     submitting: '提交中...',
     justNow: '刚刚',

@@ -2,9 +2,13 @@
 
 SubRelay 是基于 Sub2API 的 Mac 本地账号池。用独立窗口管理上游账号，把同一组账号接到一个本机 API 地址。内置 PostgreSQL、Redis 和 Mihomo，无需 Docker。
 
-**[下载 Mac ARM64 版](https://github.com/JumeiSama/SubRelay/releases/latest/download/SubRelay-0.2.30-macOS-arm64.dmg)** · [项目官网](https://subrelay.luxsylva.tech/) · [安装与升级](desktop/mac/README.md) · [版本记录](https://github.com/JumeiSama/SubRelay/releases)
+**[下载 Mac ARM64 版](https://github.com/JumeiSama/SubRelay/releases/download/subrelay-mac-0.2.31/SubRelay-0.2.31-macOS-arm64.dmg)** · [项目官网](https://subrelay.luxsylva.tech/) · [安装与升级](desktop/mac/README.md) · [版本记录](https://github.com/JumeiSama/SubRelay/releases)
 
-## 0.2.30 · 构建 9
+## 0.2.31
+
+新版控制台跟随 macOS 外观。账号池把账号、调度、用量和操作放在同一条记录内，窗口缩小时自动换行。点击「详细信息」可查看其他已开启的字段。分组、IP 管理、API 密钥和使用记录也采用了这种布局。
+
+### 快速开始
 
 1. 打开 SubRelay 直接进入账号池，无需登录。首次使用请阅读并确认上游项目的合规声明。
 2. 在「账号池」添加有权使用的上游账号，选择对应平台的分组。同组可以添加多个账号，按需调整优先级、并发和代理。

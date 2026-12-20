@@ -1,10 +1,16 @@
-# SubRelay 0.2.30（构建 9）· Apple Silicon
+# SubRelay 0.2.31· Apple Silicon
 
 将 SubRelay.app 拖入 Applications，打开后直接进入账号池。控制台只接受本次启动的应用会话，无需邮箱或密码。菜单栏只显示图标，点击即可打开控制台或退出。数据目录可从窗口顶部的 SubRelay 菜单打开。
 
 服务仅监听本机，默认使用 8080、25432、26379，端口占用时顺延。退出请使用菜单栏「退出 SubRelay」。完全退出后可备份整个 `~/Library/Application Support/Sub2API` 目录。目录包含数据库和明文密钥，请勿分享。独立数据目录不会自动迁移已有服务器。
 
 仅做了临时签名，未经 Apple 公证。部署目标 macOS 13+。内含 PostgreSQL 17.12 和 Redis 7.2.12。
+
+## 控制台
+
+- 控制台跟随 macOS 浅色和深色外观。窗口较窄时，点左上角菜单切换页面。
+- 账号池把账号信息、状态与调度、用量窗口和常用操作放在一起。点击「详细信息」展开其余已开启的字段。使用顶部「排序」选择字段，点箭头切换方向。
+- 先勾选账号再使用批量工具。「全选」仅选择本页，「全选所有结果」覆盖符合筛选条件的所有页。使用记录可按需展开趋势和分布图。
 
 ## 账号池与本地密钥
 
@@ -36,5 +42,5 @@
 ```bash
 (cd frontend && pnpm install --frozen-lockfile)
 bash desktop/mac/build.sh
-(cd work/release-9 && shasum -a 256 -c SubRelay-0.2.30-macOS-arm64.dmg.sha256)
+(cd work/release-10 && shasum -a 256 -c SubRelay-0.2.31-macOS-arm64.dmg.sha256)
 ```

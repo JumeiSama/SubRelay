@@ -1,6 +1,6 @@
 <template>
   <AppLayout>
-    <TablePageLayout>
+    <TablePageLayout class="key-list">
       <template #filters>
         <div class="flex flex-col gap-3">
           <div class="flex flex-wrap items-center gap-3">
@@ -98,6 +98,7 @@
 
       <template #table>
         <DataTable
+          desktop-layout="keys"
           :columns="columns"
           :data="apiKeys"
           :loading="loading"

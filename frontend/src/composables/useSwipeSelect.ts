@@ -47,7 +47,8 @@ export interface SwipeSelectVirtualContext {
  * when no rows are rendered. Exported for unit testing.
  */
 export function findRowIndexByDomPosition(scrollEl: Element, clientY: number): number {
-  const domRows = Array.from(scrollEl.querySelectorAll('tbody tr[data-index]')) as HTMLElement[]
+  // Mac 分区记录与表格共用稳定的行索引，保证框选范围在折行、展开后仍然正确。
+  const domRows = Array.from(scrollEl.querySelectorAll('tbody tr[data-index], .mac-record[data-index]')) as HTMLElement[]
   const len = domRows.length
   if (len === 0) return -1
   const idxOf = (el: HTMLElement) => Number(el.getAttribute('data-index'))
@@ -104,7 +105,7 @@ export function useSwipeSelect(
   function getDataRows(): HTMLElement[] {
     const container = containerRef.value
     if (!container) return []
-    return Array.from(container.querySelectorAll('tbody tr[data-row-id]'))
+    return Array.from(container.querySelectorAll('tbody tr[data-row-id], .mac-record[data-row-id]'))
   }
 
   function getRowId(el: HTMLElement): number | null {
@@ -150,7 +151,7 @@ export function useSwipeSelect(
     if (!scrollEl) return -1
 
     const scrollRect = scrollEl.getBoundingClientRect()
-    const thead = scrollEl.querySelector('thead')
+    const thead = scrollEl.querySelector('thead, .record-toolbar')
     const theadHeight = thead ? thead.getBoundingClientRect().height : 0
     const contentY = clientY - scrollRect.top - theadHeight + scrollEl.scrollTop
 
@@ -324,10 +325,10 @@ export function useSwipeSelect(
    * prefer the browser's native text selection so users can copy text normally.
    */
   function shouldPreferNativeTextSelection(target: HTMLElement): boolean {
-    const row = target.closest('tbody tr[data-row-id]')
+    const row = target.closest('tbody tr[data-row-id], .mac-record[data-row-id]')
     if (!row) return false
 
-    const cell = target.closest('td, th')
+    const cell = target.closest('td, th, .record-field, .record-zone, .record-main')
     if (!cell) return false
 
     return target !== cell && !target.closest('[data-swipe-select-handle]')
@@ -343,7 +344,7 @@ export function useSwipeSelect(
     const activationRoot = getActivationRoot()
     if (!activationRoot) return false
     if (!activationRoot.contains(target)) return false
-    if (target.closest('tbody tr[data-row-id]')) return false
+    if (target.closest('tbody tr[data-row-id], .mac-record[data-row-id]')) return false
 
     return hasDirectTextContent(target)
   }

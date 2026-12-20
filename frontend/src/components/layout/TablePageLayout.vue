@@ -27,10 +27,13 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue'
 
+import { isDesktop } from '@/desktop'
+
+// 窗口收窄时仍保留独立的纵向滚动区域，避免虚拟列表失去可测量的高度。
 const isMobile = ref(false)
 
 const checkMobile = () => {
-  isMobile.value = window.innerWidth < 1024
+  isMobile.value = !isDesktop && window.innerWidth < 1024
 }
 
 onMounted(() => {

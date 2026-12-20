@@ -4,10 +4,14 @@ set -eu
 export MACOSX_DEPLOYMENT_TARGET=13.0
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
-# 发布目录按构建号隔离，文件名保持稳定，官网的 releases/latest 链接无需跟随构建号改写。
-out=work/release-9
+# 服务、应用和下载文件共用同一版本号，避免升级后“关于”和官网显示不一致。
+# 构建号单独递增，保留每次打包的独立目录，便于校验和回归测试。
+version=$(cat backend/cmd/server/VERSION)
+[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "版本号格式错误" >&2; exit 1; }
+build=10
+out="work/release-$build"
 mkdir -p "$out"
-dmg=SubRelay-0.2.30-macOS-arm64.dmg
+dmg="SubRelay-$version-macOS-arm64.dmg"
 A="$stage/SubRelay.app"
 C="$A/Contents"
 R="$C/Resources"
@@ -21,8 +25,8 @@ cat >"$C/Info.plist" <<PLIST
 <key>CFBundleName</key><string>SubRelay</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleIconFile</key><string>SubRelay.icns</string>
-<key>CFBundleVersion</key><string>9</string>
-<key>CFBundleShortVersionString</key><string>0.2.30</string>
+<key>CFBundleVersion</key><string>$build</string>
+<key>CFBundleShortVersionString</key><string>$version</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
 </dict></plist>
 PLIST

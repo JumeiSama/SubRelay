@@ -70,6 +70,9 @@ final class Controller: NSObject, NSApplicationDelegate {
             return menu
         }
         let application = submenu("SubRelay")
+        // 版本信息集中在系统“关于”面板，避免在菜单栏或主界面反复显示打包编号。
+        application.addItem(withTitle: "关于 SubRelay", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "").target = NSApp
+        application.addItem(.separator())
         application.addItem(withTitle: "打开控制台", action: #selector(showPanel), keyEquivalent: "0").target = self
         application.addItem(withTitle: "打开数据目录", action: #selector(folder), keyEquivalent: "").target = self
         application.addItem(.separator())

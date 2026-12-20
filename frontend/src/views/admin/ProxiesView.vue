@@ -1,6 +1,6 @@
 <template>
   <AppLayout>
-    <TablePageLayout :class="{ 'desktop-proxies': isDesktop }">
+    <TablePageLayout>
       <template #filters>
         <MihomoPanel @changed="loadProxies(); loadBackupProxyOptions()" />
         <div class="flex flex-wrap items-center gap-3">
@@ -91,6 +91,7 @@
       <template #table>
         <div ref="proxyTableRef" class="flex min-h-0 flex-1 flex-col overflow-hidden">
         <DataTable
+          desktop-layout="proxies"
           :columns="columns"
           :data="proxies"
           :loading="loading"
@@ -187,8 +188,10 @@
           <template #cell-location="{ row }">
             <div class="flex flex-col">
               <div class="flex items-center gap-2">
+                <!-- 本机控制台直接显示地区代码，避免拉取外部图标。 -->
+                <span v-if="isDesktop && row.country_code" class="font-mono text-xs">{{ row.country_code }}</span>
                 <img
-                  v-if="row.country_code"
+                  v-else-if="row.country_code"
                   :src="flagUrl(row.country_code)"
                   :alt="row.country || row.country_code"
                   class="h-4 w-6 rounded-sm"
@@ -2094,10 +2097,3 @@ onUnmounted(() => {
   document.removeEventListener('click', closeCopyMenu)
 })
 </script>
-
-<style scoped>
-/* 订阅和节点列表展开时允许页面向下滚动，避免弹性布局把代理表压缩到零高。 */
-.desktop-proxies:not(.mobile-mode) :deep(.layout-section-scrollable) {
-  min-height: 18rem;
-}
-</style>
