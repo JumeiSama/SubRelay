@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SubRelay｜Mac 本地 AI API 网关与多模型账号池</title>
-<meta name="description" content="在 Apple 芯片 Mac 上管理 GPT、Claude 和 Gemini 账号与 API 密钥，查看 Token 用量。内置 Mihomo，支持导入 Clash YAML 订阅，按需启用节点并为账号固定出口，无需 Docker。">
+<meta name="description" content="在 Apple 芯片 Mac 上管理 GPT、Claude 和 Gemini 账号与 API 密钥，查看 Token 用量。内置 Mihomo，支持导入 Clash YAML 订阅，批量启停节点并为账号固定出口，无需 Docker。">
 <link rel="canonical" href="https://subrelay.luxsylva.tech/">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:title" content="SubRelay｜Mac 本地 AI API 网关与多模型账号池">
-<meta property="og:description" content="在 Apple 芯片 Mac 上管理 GPT、Claude 和 Gemini 账号与 API 密钥，查看 Token 用量。内置 Mihomo，支持导入 Clash YAML 订阅，按需启用节点并为账号固定出口，无需 Docker。">
+<meta property="og:description" content="在 Apple 芯片 Mac 上管理 GPT、Claude 和 Gemini 账号与 API 密钥，查看 Token 用量。内置 Mihomo，支持导入 Clash YAML 订阅，批量启停节点并为账号固定出口，无需 Docker。">
 <meta property="og:url" content="https://subrelay.luxsylva.tech/">
 <meta name="twitter:card" content="summary">
 <script type="application/ld+json">
@@ -18,10 +18,10 @@
   "@type": "SoftwareApplication",
   "name": "SubRelay",
   "url": "https://subrelay.luxsylva.tech/",
-  "description": "在 Apple 芯片 Mac 上管理 GPT、Claude 和 Gemini 账号与 API 密钥，查看 Token 用量。内置 Mihomo，支持导入 Clash YAML 订阅，按需启用节点并为账号固定出口，无需 Docker。",
+  "description": "在 Apple 芯片 Mac 上管理 GPT、Claude 和 Gemini 账号与 API 密钥，查看 Token 用量。内置 Mihomo，支持导入 Clash YAML 订阅，批量启停节点并为账号固定出口，无需 Docker。",
   "operatingSystem": "macOS 13+ (Apple Silicon)",
   "applicationCategory": "DeveloperApplication",
-  "softwareVersion": "0.2.30 (8)",
+  "softwareVersion": "0.2.30 (9)",
   "downloadUrl": "https://github.com/JumeiSama/SubRelay/releases/latest/download/SubRelay-0.2.30-macOS-arm64.dmg",
   "sameAs": "https://github.com/JumeiSama/SubRelay"
 }
@@ -114,22 +114,23 @@ footer{border-top:1px solid var(--line);padding:24px 0;flex-wrap:wrap}
 <section class="steps" id="start">
 <h2>接入第一个 AI 应用</h2>
 <ol>
-<li><b>启动本地网关。</b>打开 DMG，将 SubRelay 拖入「应用程序」。从菜单栏复制初始密码，用 <code>admin@sub2api.local</code> 登录并修改密码。</li>
-<li><b>添加模型服务。</b>在后台添加自己的上游账号或 API Key，配置对应的平台分组，创建供客户端使用的 SubRelay 密钥。</li>
-<li><b>连接客户端。</b>例如在兼容 OpenAI 的客户端中，将 Base URL 设为 <code>http://127.0.0.1:8080/v1</code>，填入新密钥并选择已开通的模型。实际端口以本机后台地址为准。</li>
+<li><b>启动本地网关。</b>打开 DMG，将 SubRelay 拖入「应用程序」。无需登录，打开后直接进入账号池。首次使用请阅读并确认合规声明。</li>
+<li><b>添加模型服务。</b>在「账号池」添加自己的上游账号或 API Key，配置对应的平台分组，创建供客户端使用的 SubRelay 密钥。</li>
+<li><b>连接客户端。</b>例如在兼容 OpenAI 的客户端中，将 Base URL 设为 <code>http://127.0.0.1:8080/v1</code>，填入新密钥并选择已开通的模型。实际端口以窗口顶部显示的地址为准。</li>
 </ol>
 <small>上方示例仅展示请求体和示意回复，不发送真实请求。模型可用性取决于上游账号和分组配置。</small>
 <p><a href="https://github.com/JumeiSama/SubRelay/blob/mac-desktop/desktop/mac/README.md">安装、升级与可选的账号代理设置 ↗</a></p>
+<p>菜单栏只显示 SubRelay 图标。关闭窗口后网关继续运行，点击图标可重新打开控制台或退出应用。</p>
 <small>已内置 PostgreSQL 和 Redis，无需 Docker。应用采用临时签名，未经 Apple 公证。</small>
 </section>
 <section class="steps" id="mihomo">
 <h2>如何为账号指定 Mihomo 代理出口？</h2>
 <ol>
-<li>在「代理管理」中添加 HTTPS 订阅地址，或粘贴 Clash YAML。新导入的节点默认关闭，不占用本机代理端口。</li>
-<li>点击「选择节点」，按名称搜索并启用需要的节点。在账号设置中选择对应的 M · 代理，保存后即可固定出口。</li>
-<li>不再使用时，先解除账号和备用代理绑定，再停用节点释放端口。每个订阅最多支持 500 个节点。</li>
+<li>在「IP管理」中添加 HTTPS 订阅地址，或粘贴 Clash YAML。新导入的节点默认关闭，不占用本机代理端口。</li>
+<li>点击「选择节点」，按名称和状态筛选。可跨多次搜索勾选，也可全选当前结果。点击「批量启用」或「批量停用」，每批最多重启一次内核。</li>
+<li>在账号设置中选择对应的 M · 代理并保存，即可固定出口。批量停用会跳过仍被账号或备用代理引用的节点。每个订阅最多支持 500 个节点。</li>
 </ol>
-<small>SubRelay 0.2.30（构建 8） · <a href="https://github.com/JumeiSama/SubRelay/releases/latest">查看更新与校验文件 ↗</a></small>
+<small>SubRelay 0.2.30（构建 9） · <a href="https://github.com/JumeiSama/SubRelay/releases/latest">查看更新与校验文件 ↗</a></small>
 </section></main>
 <footer><span>SubRelay · 基于 Sub2API</span><a href="https://github.com/JumeiSama/SubRelay/issues">反馈问题 ↗</a></footer>
 <script>
