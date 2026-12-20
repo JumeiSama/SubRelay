@@ -921,7 +921,7 @@
             aria-labelledby="bulk-edit-priority-label"
           />
         </div>
-        <div>
+        <div v-if="!isDesktop">
           <div class="mb-3 flex items-center justify-between">
             <label
               id="bulk-edit-rate-multiplier-label"
@@ -1647,6 +1647,7 @@
 </template>
 
 <script setup lang="ts">
+import { isDesktop } from '@/desktop'
 import { ref, watch, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'

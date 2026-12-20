@@ -69,6 +69,8 @@ const DefaultUpstreamResponseReadMaxBytes int64 = 128 * 1024 * 1024
 const DefaultModelsListReadMaxBytes int64 = 8 * 1024 * 1024
 
 type Config struct {
+	// 只由 Mac 启动器指定。不能从旧的服务器配置文件意外开启本地免计费模式。
+	LocalDesktop            bool                          `mapstructure:"-" yaml:"-"`
 	Server                  ServerConfig                  `mapstructure:"server"`
 	Log                     LogConfig                     `mapstructure:"log"`
 	CORS                    CORSConfig                    `mapstructure:"cors"`
@@ -2019,6 +2021,19 @@ func load(allowMissingJWTSecret bool) (*Config, error) {
 	}
 
 	cfg.RunMode = NormalizeRunMode(cfg.RunMode)
+	cfg.LocalDesktop = os.Getenv("SUBRELAY_DESKTOP") == "1"
+	if cfg.LocalDesktop {
+		// 保留既有账号与分组的边界，避免旧密钥因切换到简易模式而获得其他组的出口。
+		cfg.Server.Host = "127.0.0.1"
+		cfg.RunMode = RunModeSimple
+		cfg.SimpleMode.GroupIsolation = true
+		cfg.SimpleMode.AutoCreateDefaultGroups = true
+		// 本地只查请求用量，不启用服务器运维采集、告警和定时报表。
+		cfg.Ops.Enabled = false
+		// 启动器已准备本机目录，不再查找服务器源码树中的回退文件。
+		cfg.Pricing.DataDir = "data"
+		cfg.Pricing.FallbackFile = ""
+	}
 	cfg.Server.Mode = strings.ToLower(strings.TrimSpace(cfg.Server.Mode))
 	if cfg.Server.Mode == "" {
 		cfg.Server.Mode = "debug"

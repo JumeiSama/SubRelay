@@ -1,3 +1,4 @@
+import { isDesktop } from '@/desktop'
 import { reactive, ref } from 'vue'
 import { adminAPI } from '@/api/admin'
 import { QUOTA_THRESHOLD_TYPE_FIXED, type QuotaThresholdType } from '@/constants/account'
@@ -20,6 +21,8 @@ export function useQuotaNotifyState() {
   })
 
   function loadGlobalState() {
+    // 桌面版不提供站点邮件通知，跳过整站设置请求，保留上游账号自身的用量上限。
+    if (isDesktop) return
     adminAPI.settings
       .getSettings()
       .then((settings) => {

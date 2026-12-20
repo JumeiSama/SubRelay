@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isDesktop } from '@/desktop'
 import { RouterView, useRouter, useRoute } from 'vue-router'
 import { computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import Toast from '@/components/common/Toast.vue'
@@ -71,7 +72,7 @@ function onAdminComplianceRequired(event: Event) {
 }
 
 // 订阅功能开关（opt-out）。关闭后不再预加载/轮询订阅接口；开关在登录后才到达时补启动，反向则清空。
-const subscriptionFeatureEnabled = computed(() => isFeatureFlagEnabled(FeatureFlags.subscription))
+const subscriptionFeatureEnabled = computed(() => !isDesktop && isFeatureFlagEnabled(FeatureFlags.subscription))
 
 function startSubscriptionSync() {
   subscriptionStore.fetchActiveSubscriptions().catch((error) => {
@@ -105,6 +106,7 @@ watch(
         startSubscriptionSync()
       }
 
+      if (isDesktop) return
       // Announcements: new login vs page refresh restore
       if (oldValue === false) {
         // New login: delay 3s then force fetch
@@ -129,7 +131,7 @@ watch(
 
 // Route change trigger (throttled by store)
 router.afterEach(() => {
-  if (authStore.isAuthenticated) {
+  if (!isDesktop && authStore.isAuthenticated) {
     announcementStore.fetchAnnouncements()
   }
 })
@@ -163,8 +165,9 @@ onMounted(async () => {
 
 <template>
   <NavigationProgress />
-  <RouterView />
+  <!-- 首次确认前不挂载管理页面，避免请求被拦截后留下空表。确认完成后由 Vue 自动挂载。 -->
+  <RouterView v-if="!isDesktop || !authStore.isAdmin || !adminComplianceStore.shouldShow" />
   <Toast />
-  <AnnouncementPopup />
+  <AnnouncementPopup v-if="!isDesktop" />
   <AdminComplianceDialog />
 </template>

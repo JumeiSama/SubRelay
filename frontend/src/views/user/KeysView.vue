@@ -101,7 +101,7 @@
           :columns="columns"
           :data="apiKeys"
           :loading="loading"
-          selectable
+          :selectable="!isDesktop"
           row-key="id"
           :selected-keys="selectedIds"
           :selection-label="(key: ApiKey) => t('keys.bulkEdit.selectKey', { name: key.name })"
@@ -371,7 +371,10 @@
             <span v-else class="text-sm text-gray-400 dark:text-dark-500">{{ t('keys.noExpiration') }}</span>
           </template>
 
-          <template #cell-status="{ value }">
+          <template #cell-status="{ value, row }">
+            <span v-if="isDesktop && hasSpendingLimits(row)" class="badge badge-warning">
+              {{ t('nav.limitedKey') }}
+            </span>
             <span :class="[
               'badge',
               value === 'active' ? 'badge-success' :
@@ -679,8 +682,11 @@
           </div>
         </div>
 
-        <!-- Quota Limit Section -->
-        <div class="space-y-3">
+        <!-- 旧版密钥只能清除原限额，避免新建桌面密钥时误以为会执行金额扣费。 -->
+        <p v-if="isDesktop && hasLegacyLimits" class="text-sm text-amber-700 dark:text-amber-300">
+          {{ t('nav.desktopKeyLimit') }}
+        </p>
+        <div v-if="!isDesktop || hasLegacyLimits" class="space-y-3">
           <label class="input-label">{{ t('keys.quotaLimit') }}</label>
           <!-- Switch commented out - always show input, 0 = unlimited
           <div class="flex items-center justify-between">
@@ -746,7 +752,7 @@
         </div>
 
         <!-- Rate Limit Section -->
-        <div class="space-y-3">
+        <div v-if="!isDesktop || hasLegacyLimits" class="space-y-3">
           <div class="flex items-center justify-between">
             <label class="input-label mb-0">{{ t('keys.rateLimitSection') }}</label>
             <button
@@ -1201,6 +1207,7 @@
 </template>
 
 <script setup lang="ts">
+import { isDesktop } from '@/desktop'
 	import { ref, reactive, computed, watch, onMounted, onUnmounted, type ComponentPublicInstance } from 'vue'
 	import { useI18n } from 'vue-i18n'
 	import { useAppStore } from '@/stores/app'
@@ -1264,14 +1271,20 @@ const appStore = useAppStore()
 const onboardingStore = useOnboardingStore()
 const { copyToClipboard: clipboardCopy } = useClipboard()
 
+// 旧密钥沿用数据库状态，另行提示为什么本地网关会拒绝该密钥。
+function hasSpendingLimits(key: ApiKey) {
+  return [key.quota, key.rate_limit_5h, key.rate_limit_1d, key.rate_limit_7d].some(n => n > 0)
+}
+const hasLegacyLimits = computed(() => showEditModal.value && selectedKey.value && hasSpendingLimits(selectedKey.value))
+
 const allColumns = computed<Column[]>(() => [
   { key: 'name', label: t('common.name'), sortable: true },
   { key: 'id', label: t('keys.id'), sortable: true },
   { key: 'key', label: t('keys.apiKey'), sortable: false },
   { key: 'group', label: t('keys.group'), sortable: true },
   { key: 'current_concurrency', label: t('keys.currentConcurrency'), sortable: true },
-  { key: 'usage', label: t('keys.usage'), sortable: false },
-  { key: 'rate_limit', label: t('keys.rateLimitColumn'), sortable: false },
+  ...(isDesktop ? [] : [{ key: 'usage', label: t('keys.usage'), sortable: false }]),
+  ...(isDesktop ? [] : [{ key: 'rate_limit', label: t('keys.rateLimitColumn'), sortable: false }]),
   { key: 'expires_at', label: t('keys.expiresAt'), sortable: true },
   { key: 'status', label: t('common.status'), sortable: true },
   { key: 'last_used_at', label: t('keys.lastUsedAt'), sortable: true },
@@ -1640,8 +1653,8 @@ const loadApiKeys = async () => {
     pagination.value.pages = response.pages
 
     // 用量统计要聚合 30 天的 usage_logs，可能比列表慢很多：不阻塞表格渲染，单独加载
-    usageLoading.value = response.items.length > 0
-    if (response.items.length > 0) {
+    usageLoading.value = !isDesktop && response.items.length > 0
+    if (usageLoading.value) {
       void loadUsageStats(response.items.map((k) => k.id), signal)
     }
   } catch (error) {
@@ -2110,7 +2123,7 @@ onMounted(() => {
   loadSavedColumns()
   loadApiKeys()
   loadGroups()
-  loadUserGroupRates()
+  if (!isDesktop) loadUserGroupRates()
   loadPublicSettings()
   document.addEventListener('click', closeGroupSelector)
   resetTimer = setInterval(() => { now.value = new Date() }, 60000)

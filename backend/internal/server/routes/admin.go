@@ -21,7 +21,9 @@ func RegisterAdminRoutes(
 	panelRateLimiter *middleware.PanelRateLimiter,
 ) {
 	// 插件 UI 使用短时能力 URL，仅提供经过安装校验的静态资源。
-	v1.GET("/plugin-ui/:token/*path", h.Admin.Plugin.ServeUIAsset)
+	if !settingService.IsLocalDesktop() {
+		v1.GET("/plugin-ui/:token/*path", h.Admin.Plugin.ServeUIAsset)
+	}
 
 	admin := v1.Group("/admin")
 	admin.Use(gin.HandlerFunc(adminAuth))
@@ -36,20 +38,17 @@ func RegisterAdminRoutes(
 		// 部署与运营合规确认
 		registerAdminComplianceRoutes(admin, h)
 
-		// 仪表盘
-		registerDashboardRoutes(admin, h)
+		// 定时测试计划
+		registerScheduledTestRoutes(admin, h)
 
-		// 用户管理
-		registerUserManagementRoutes(admin, h)
+		// TLS 指纹模板管理
+		registerTLSFingerprintProfileRoutes(admin, h)
 
 		// 分组管理
-		registerGroupRoutes(admin, h)
+		registerGroupRoutes(admin, h, settingService.IsLocalDesktop())
 
 		// 账号管理
 		registerAccountRoutes(admin, h, stepUpAuth)
-
-		// 公告管理
-		registerAnnouncementRoutes(admin, h)
 
 		// OpenAI OAuth
 		registerOpenAIOAuthRoutes(admin, h)
@@ -68,6 +67,23 @@ func RegisterAdminRoutes(
 
 		// 代理管理
 		registerProxyRoutes(admin, h, stepUpAuth)
+
+		// 保留上游账号的授权、分组、定时测试和代理功能。桌面端不开放多用户、
+		// 充值、订阅、推广及服务器运维接口，避免仅在侧栏隐藏仍可直接调用。
+		if settingService.IsLocalDesktop() {
+			// 账号编辑器读取搜索模拟的可用状态；不开放整站设置或修改接口。
+			admin.GET("/settings/web-search-emulation", h.Admin.Setting.GetWebSearchEmulationConfig)
+			return
+		}
+
+		// 仪表盘
+		registerDashboardRoutes(admin, h)
+
+		// 用户管理
+		registerUserManagementRoutes(admin, h)
+
+		// 公告管理
+		registerAnnouncementRoutes(admin, h)
 
 		// 卡密管理
 		registerRedeemCodeRoutes(admin, h)
@@ -102,17 +118,11 @@ func RegisterAdminRoutes(
 		// 错误透传规则管理
 		registerErrorPassthroughRoutes(admin, h)
 
-		// TLS 指纹模板管理
-		registerTLSFingerprintProfileRoutes(admin, h)
-
 		// 本地进程插件管理
 		registerPluginRoutes(admin, h, stepUpAuth)
 
 		// API Key 管理
 		registerAdminAPIKeyRoutes(admin, h)
-
-		// 定时测试计划
-		registerScheduledTestRoutes(admin, h)
 
 		// 渠道管理
 		registerChannelRoutes(admin, h)
@@ -329,7 +339,7 @@ func registerUserManagementRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
 	}
 }
 
-func registerGroupRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
+func registerGroupRoutes(admin *gin.RouterGroup, h *handler.Handlers, desktop bool) {
 	groups := admin.Group("/groups")
 	groups.Use(h.Admin.Group.ScopedAdminKeyGroupModels)
 	{
@@ -351,6 +361,9 @@ func registerGroupRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
 		groups.PUT("/:id", h.Admin.Group.Update)
 		groups.DELETE("/:id", h.Admin.Group.Delete)
 		groups.GET("/:id/stats", h.Admin.Group.GetStats)
+		if desktop {
+			return
+		}
 		groups.GET("/:id/rate-multipliers", h.Admin.Group.GetGroupRateMultipliers)
 		groups.PUT("/:id/rate-multipliers", h.Admin.Group.BatchSetGroupRateMultipliers)
 		groups.DELETE("/:id/rate-multipliers", h.Admin.Group.ClearGroupRateMultipliers)

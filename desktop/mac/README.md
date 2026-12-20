@@ -1,14 +1,23 @@
-# SubRelay 0.2.30 · Apple Silicon
+# SubRelay 0.2.30（构建 7）· Apple Silicon
 
-将 SubRelay.app 拖入 Applications，打开后等待菜单栏显示 SubRelay。首次登录用 admin@sub2api.local，在菜单中复制随机初始密码，登录后请修改。重启后菜单仍只提供初始密码。
+将 SubRelay.app 拖入 Applications，打开后会显示独立的控制台窗口。首次登录用 admin@sub2api.local，在菜单中复制随机初始密码，登录后请修改。重启后菜单仍只提供初始密码。
 
 服务仅监听本机，默认使用 8080、25432、26379，端口占用时顺延。退出请使用菜单栏「退出并停止服务」。完全退出后可备份整个 `~/Library/Application Support/Sub2API` 目录。目录包含数据库和明文密钥，请勿分享。独立数据目录不会自动迁移已有服务器。
 
 仅做了临时签名，未经 Apple 公证。部署目标 macOS 13+。内含 PostgreSQL 17.12 和 Redis 7.2.12。
 
+## 账号池与本地密钥
+
+- 首次登录请自行阅读并确认上游项目的合规声明。打开「账号池」，添加自己有权使用的账号，选择与平台对应的分组。需要区分不同用途时，在「分组管理」创建独立分组。
+- 在「API 密钥」选择同一分组。将密钥和窗口顶部复制的地址填入客户端。以 OpenAI 兼容请求为例，默认地址为 `http://127.0.0.1:8080/v1`。若客户端自行添加 `/v1`，只填写主机和端口。
+- 本机管理员可以查看请求记录、Token 用量和耗时。桌面模式不扣站内余额，不提供多用户运营、注册、支付、套餐、兑换或推广。上游服务的费用、限额与使用条款仍然适用。
+- 升级会保留已有数据库和分组。非管理员、过期、已耗尽或仍设置金额限额的密钥会被拒绝。可另建管理员密钥，或在编辑中清除原有金额上限。应用不会自动放宽旧密钥的限制。
+- ⌘W 关闭窗口并保留后台服务，点击 Dock 图标、菜单栏「打开控制台」或按 ⌘0 唤回。⌘R 刷新，⌘Q 停止本地服务。请勿同时运行使用同一数据目录的旧版应用。
+- 需要另开测试实例时，可为应用可执行文件设置独立的绝对路径 `SUB2API_HOME`。数据目录含密码、账号和密钥，备份时请妥善保管。
+
 ## Mihomo 出口
 
-升级前请退出旧版并备份数据。保留原应用标识与数据目录。首次登录请自行阅读后台合规声明。
+升级前请退出旧版并备份数据。保留原应用标识与数据目录。
 
 1. 打开代理管理，点击「添加订阅」，为每个来源单独命名。可依次添加多个公网 HTTPS Clash YAML 订阅，或粘贴包含 proxies 数组的配置。仅使用可信来源。链接不能重定向，每个来源最多 500 个节点，可同时保留 2000 个端口（含阻断中的端口），暂不支持 Base64 分享链接合集。
 2. 在代理表测试延迟与出口 IP。编辑上游账号，选择 M · 开头的代理并保存。需要固定出口的账号都要单独绑定，未绑定的账号仍可以直连。
@@ -20,4 +29,12 @@
 
 将上游 mihomo-darwin-arm64-v1.19.35.gz 校验 SHA-256（82964a173f0c8741e22cf361dd9b78da1e8840c02ec0a1af6b5aa849a684aed7）并解压为 work/mihomo，赋予执行权限，保存对应 LICENSE 为 work/Mihomo-LICENSE。
 
-在仓库根目录准备 work/trial/sub2api（本分支前端 pnpm 9 构建完成后，在 backend 执行 CGO_ENABLED=0 go build -tags=embed -o ../work/trial/sub2api ./cmd/server）。在 work 下解压 npm pack @embedded-postgres/darwin-arm64@17.12.0-beta.19，并运行 node package/scripts/hydrate-symlinks.js。解压 Redis 7.2.12 源码后执行 MACOSX_DEPLOYMENT_TARGET=13.0 make -C redis-7.2.12 MALLOC=libc redis-server。准备 PostgreSQL 17.9 源码中的通用许可证 postgresql-17.9/COPYRIGHT。回到仓库根目录运行 bash desktop/mac/package.sh。
+准备 Xcode 命令行工具、Go 1.27.5、Node 和 pnpm 9。在 work 下解压 npm pack @embedded-postgres/darwin-arm64@17.12.0-beta.19，并运行 node package/scripts/hydrate-symlinks.js。解压 Redis 7.2.12 源码后执行 MACOSX_DEPLOYMENT_TARGET=13.0 make -C redis-7.2.12 MALLOC=libc redis-server。准备 PostgreSQL 17.9 源码中的通用许可证 postgresql-17.9/COPYRIGHT。
+
+在仓库根目录执行以下命令。构建脚本用 Vite 的 desktop 模式生成本机界面，然后嵌入 Go 服务并编译 Swift 窗口。运行时由启动器设置 `SUBRELAY_DESKTOP=1`，独立的服务器构建保留上游功能。
+
+```bash
+(cd frontend && pnpm install --frozen-lockfile)
+bash desktop/mac/build.sh
+(cd work/release-7 && shasum -a 256 -c SubRelay-0.2.30-macOS-arm64.dmg.sha256)
+```

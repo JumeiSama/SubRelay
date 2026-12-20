@@ -25,7 +25,7 @@
           {{ siteName }}
         </router-link>
         <!-- Version Badge -->
-        <VersionBadge :version="siteVersion" />
+        <VersionBadge v-if="!isDesktop" :version="siteVersion" />
       </div>
     </div>
 
@@ -102,7 +102,7 @@
         </div>
 
         <!-- Personal Section for Admin (hidden in simple mode) -->
-        <div v-if="!authStore.isSimpleMode" class="sidebar-section">
+        <div v-if="!isDesktop && !authStore.isSimpleMode" class="sidebar-section">
           <div class="sidebar-section-title" :class="{ 'sidebar-section-title-collapsed': sidebarCollapsed }" :aria-hidden="sidebarCollapsed ? 'true' : 'false'">
             <span class="sidebar-section-title-text" :class="{ 'sidebar-section-title-text-collapsed': sidebarCollapsed }">
               {{ t('nav.myAccount') }}
@@ -188,6 +188,7 @@
 </template>
 
 <script setup lang="ts">
+import { isDesktop } from '@/desktop'
 import { computed, h, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -252,7 +253,7 @@ const isAdmin = computed(() => authStore.isAdmin)
 const sidebarNavRef = ref<HTMLElement | null>(null)
 const isDark = ref(document.documentElement.classList.contains('dark'))
 
-const homePath = computed(() => (isAdmin.value ? '/admin/dashboard' : '/dashboard'))
+const homePath = computed(() => isDesktop ? '/admin/accounts' : (isAdmin.value ? '/admin/dashboard' : '/dashboard'))
 
 // Per-group expand/collapse overrides. A group with no entry follows the
 // automatic behavior (expanded while the active route is one of its children);
@@ -780,6 +781,17 @@ const customMenuItemsForAdmin = computed(() => {
 
 // Admin navigation items
 const adminNavItems = computed((): NavItem[] => {
+  // 只列出本地管理任务，避免旧数据库的自定义导航和功能开关重新引入商城。
+  if (isDesktop) {
+    return [
+      { path: '/admin/accounts', label: t('nav.accountPool'), icon: UsersIcon },
+      { path: '/admin/groups', label: t('nav.groups'), icon: FolderIcon },
+      { path: '/admin/proxies', label: t('nav.proxies'), icon: ServerIcon },
+      { path: '/keys', label: t('nav.apiKeys'), icon: KeyIcon },
+      { path: '/usage', label: t('nav.usage'), icon: ChartIcon },
+      { path: '/profile', label: t('nav.profile'), icon: UserIcon }
+    ]
+  }
   const baseItems: NavItem[] = [
     { path: '/admin/dashboard', label: t('nav.dashboard'), icon: DashboardIcon },
     { path: '/admin/ops', label: t('nav.ops'), icon: ChartIcon, featureFlag: flagOpsMonitoring },
@@ -953,7 +965,7 @@ if (
 watch(
   isAdmin,
   (v) => {
-    if (v) {
+    if (v && !isDesktop) {
       adminSettingsStore.fetch()
     }
   },
@@ -961,8 +973,8 @@ watch(
 )
 
 onMounted(() => {
-  void refreshBatchImageAccess()
-  if (isAdmin.value) {
+  if (!isDesktop) void refreshBatchImageAccess()
+  if (!isDesktop && isAdmin.value) {
     adminSettingsStore.fetch()
   }
   // Restore sidebar scroll position after route change re-mounts the component

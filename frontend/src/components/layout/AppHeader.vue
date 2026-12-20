@@ -24,7 +24,17 @@
       <!-- Right: Announcements + Docs + Language + Subscriptions + Balance + User Dropdown -->
       <div class="flex min-w-0 items-center gap-1 sm:gap-3">
         <!-- Announcement Bell -->
-        <AnnouncementBell v-if="user" />
+        <AnnouncementBell v-if="user && !isDesktop" />
+        <button
+          v-if="isDesktop"
+          class="btn btn-secondary btn-sm"
+          :title="t('nav.copyGateway')"
+          :aria-label="t('nav.copyGateway')"
+          @click="copyToClipboard(gatewayURL)"
+        >
+          <span class="font-mono">{{ gatewayURL }}</span>
+          <Icon name="copy" size="sm" />
+        </button>
 
         <!-- Docs Link -->
         <a
@@ -54,11 +64,11 @@
         <LocaleSwitcher />
 
         <!-- Subscription Progress (for users with active subscriptions; not mounted at all when the feature is off) -->
-        <SubscriptionProgressMini v-if="user && subscriptionFeatureEnabled" />
+        <SubscriptionProgressMini v-if="!isDesktop && user && subscriptionFeatureEnabled" />
 
         <!-- Balance Display -->
         <div
-          v-if="user"
+          v-if="user && !isDesktop"
           class="group relative hidden items-center gap-2 rounded-xl bg-primary-50 px-3 py-1.5 dark:bg-primary-900/20 sm:flex"
         >
           <svg
@@ -142,7 +152,7 @@
               </div>
 
               <!-- Balance (mobile only) -->
-              <div class="border-b border-gray-100 px-4 py-2 dark:border-dark-700 sm:hidden">
+              <div v-if="!isDesktop" class="border-b border-gray-100 px-4 py-2 dark:border-dark-700 sm:hidden">
                 <div class="text-xs text-gray-500 dark:text-dark-400">
                   {{ t('common.balance') }}
                 </div>
@@ -252,6 +262,8 @@
 </template>
 
 <script setup lang="ts">
+import { useClipboard } from '@/composables/useClipboard'
+import { isDesktop } from '@/desktop'
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -275,6 +287,9 @@ const adminSettingsStore = useAdminSettingsStore()
 const onboardingStore = useOnboardingStore()
 
 const user = computed(() => authStore.user)
+// 服务端口会在启动时顺延，始终复制当前窗口对应的 OpenAI 兼容地址。
+const gatewayURL = window.location.origin + '/v1'
+const { copyToClipboard } = useClipboard()
 const dropdownOpen = ref(false)
 const dropdownRef = ref<HTMLElement | null>(null)
 const contactInfo = computed(() => appStore.contactInfo)
@@ -291,7 +306,7 @@ const balanceFrozenLabel = computed(() => `${balanceFrozenText.value} ${formatHe
 
 // 只在标准模式的管理员下显示新手引导按钮
 const showOnboardingButton = computed(() => {
-  return !authStore.isSimpleMode && user.value?.role === 'admin'
+  return !isDesktop && !authStore.isSimpleMode && user.value?.role === 'admin'
 })
 
 const userInitials = computed(() => {
@@ -322,6 +337,7 @@ const routeMetaKeys = computed(() => resolveRouteMetaKeys(route, {
 }))
 
 const pageTitle = computed(() => {
+  if (isDesktop && route.name === 'AdminAccounts') return t('nav.accountPool')
   // For custom pages, use the menu item's label instead of generic "自定义页面"
   if (route.name === 'CustomPage') {
     const id = route.params.id as string
@@ -338,6 +354,8 @@ const pageTitle = computed(() => {
 })
 
 const pageDescription = computed(() => {
+  if (isDesktop && route.name === 'AdminAccounts') return t('nav.poolDescription')
+  if (isDesktop && route.name === 'AdminGroups') return t('nav.groupDescription')
   const descKey = routeMetaKeys.value.descriptionKey
   if (descKey) {
     return t(descKey)

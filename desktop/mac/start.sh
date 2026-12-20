@@ -8,6 +8,17 @@ export DATA_DIR="${SUB2API_HOME:-$HOME/Library/Application Support/Sub2API}"
 mkdir -p "$DATA_DIR"
 cd "$DATA_DIR"
 exec 3>&1 >>desktop.log 2>&1
+# 在写入任何配置前检查旧版数据库，再用系统进程锁互斥启动。
+# 仅顺延端口无法保护同一数据目录的 Redis 文件，异常退出后 shlock 可识别失效 PID。
+P="$R/pg/bin"
+if [[ -f db/postmaster.pid ]] && "$P/pg_ctl" -D db status >/dev/null 2>&1; then
+  echo "此数据目录的 PostgreSQL 正在运行，请先退出旧版应用。"
+  exit 73
+fi
+if ! shlock -p "$$" -f desktop.lock; then
+  echo "此数据目录已有 SubRelay 实例。"
+  exit 73
+fi
 # 只关闭本次启动的进程，先停止 API，再让数据库刷盘。
 cleanup(){
   trap - EXIT TERM INT
@@ -15,6 +26,7 @@ cleanup(){
     kill "$p" 2>/dev/null || true
     wait "$p" || true
   done
+  rm -f desktop.lock
 }
 trap cleanup EXIT
 trap 'exit 0' TERM INT
@@ -23,6 +35,8 @@ port(){
   while lsof -nP -iTCP:$n -sTCP:LISTEN >/dev/null; do ((n+=1)); done
   echo "$n"
 }
+# 首次创建管理员和后续启动均使用简易模式，避免依赖旧配置中的计费设置。
+export SUBRELAY_DESKTOP=1 RUN_MODE=simple
 export SERVER_HOST=127.0.0.1 DATABASE_HOST=127.0.0.1 REDIS_HOST=127.0.0.1
 SERVER_PORT=$(port 8080)
 DATABASE_PORT=$(port 25432)
@@ -39,7 +53,6 @@ if [[ ! -s totp.key ]]; then openssl rand -hex 32 >totp.key; fi
 export TOTP_ENCRYPTION_KEY="$(cat totp.key)"
 mkdir -p data
 if [[ ! -s data/model_pricing.json ]]; then cp "$R/pricing.json" data/model_pricing.json; fi
-P="$R/pg/bin"
 if [[ ! -f db/PG_VERSION ]]; then
   "$P/initdb" -D db -U postgres -E UTF8 --locale=C --auth=scram-sha-256 --pwfile=db.key
 fi

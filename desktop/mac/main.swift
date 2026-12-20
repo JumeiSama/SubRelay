@@ -1,15 +1,20 @@
 import Cocoa
 
-// 由菜单栏进程管理启动脚本，避免关闭浏览器后中断 API 请求。
+// 由应用统一管理服务和窗口，菜单栏和 Dock 均可唤回同一控制台。
 final class Controller: NSObject, NSApplicationDelegate {
     let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-    let data = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Sub2API")
+    let console = Console()
+    // 与 start.sh 共用数据目录，隔离测试或指定目录时不会读取另一套初始密码。
+    let data = ProcessInfo.processInfo.environment["SUB2API_HOME"].flatMap {
+        $0.isEmpty ? nil : URL(fileURLWithPath: $0, isDirectory: true)
+    } ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Sub2API")
     let service = Process()
     let pipe = Pipe()
-    var address: URL?
     var quitting = false
 
     func applicationDidFinishLaunching(_ note: Notification) {
+        installMenus()
+        showPanel()
         // 单独复制图标，避免菜单栏的小尺寸影响 Finder 和系统弹窗中的原图。
         if let icon = NSApp.applicationIconImage?.copy() as? NSImage {
             icon.size = NSSize(width: 20, height: 20)
@@ -25,15 +30,15 @@ final class Controller: NSObject, NSApplicationDelegate {
         service.executableURL = URL(fileURLWithPath: "/bin/bash")
         service.arguments = [Bundle.main.resourceURL!.appendingPathComponent("start.sh").path]
         service.standardOutput = pipe
-        // 仅在服务健康检查成功后打开浏览器，首次初始化可能需要几十秒。
+        // 仅在服务健康检查成功后加载控制台，首次初始化可能需要几十秒。
         pipe.fileHandleForReading.readabilityHandler = { handle in
             let bytes = handle.availableData
             handle.readabilityHandler = nil
             guard let port = Int(String(decoding: bytes, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)) else { return }
             DispatchQueue.main.async {
-                self.address = URL(string: "http://127.0.0.1:\(port)/")
+                guard !self.quitting else { return }
+                self.console.connect(port: port)
                 self.item.button?.title = "SubRelay"
-                self.showPanel()
                 if !FileManager.default.fileExists(atPath: self.data.appendingPathComponent(".welcomed").path) {
                     let alert = NSAlert()
                     alert.messageText = "SubRelay 已就绪"
@@ -46,11 +51,17 @@ final class Controller: NSObject, NSApplicationDelegate {
                 }
             }
         }
-        service.terminationHandler = { _ in DispatchQueue.main.async {
+        service.terminationHandler = { process in DispatchQueue.main.async {
             if self.quitting { NSApp.reply(toApplicationShouldTerminate: true); return }
             self.item.button?.title = "SubRelay !"
-            self.address = nil
             let alert = NSAlert()
+            if process.terminationStatus == 73 {
+                alert.messageText = "数据目录正在使用中"
+                alert.informativeText = "请先在菜单栏退出旧版 SubRelay 或 PortRelay，再打开应用。"
+                alert.runModal()
+                NSApp.terminate(nil)
+                return
+            }
             alert.messageText = "服务已停止，请查看数据目录中的 desktop.log"
             alert.runModal()
             self.folder()
@@ -58,7 +69,41 @@ final class Controller: NSObject, NSApplicationDelegate {
         }}
         do { try service.run() } catch { NSAlert(error: error).runModal(); stop() }
     }
-    @objc func showPanel() { if let url = address { NSWorkspace.shared.open(url) } }
+    // 纯代码 AppKit 应用没有默认的编辑菜单。使用响应链把快捷键转交给当前输入框。
+    private func installMenus() {
+        let main = NSMenu()
+        func submenu(_ name: String) -> NSMenu {
+            let menu = NSMenu(title: name)
+            main.addItem(withTitle: name, action: nil, keyEquivalent: "").submenu = menu
+            return menu
+        }
+        let application = submenu("SubRelay")
+        application.addItem(withTitle: "打开控制台", action: #selector(showPanel), keyEquivalent: "0").target = self
+        application.addItem(withTitle: "复制初始密码", action: #selector(password), keyEquivalent: "").target = self
+        application.addItem(withTitle: "打开数据目录", action: #selector(folder), keyEquivalent: "").target = self
+        application.addItem(.separator())
+        application.addItem(withTitle: "隐藏 SubRelay", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        application.addItem(withTitle: "退出并停止服务", action: #selector(stop), keyEquivalent: "q").target = self
+        let edit = submenu("编辑")
+        for (name, selector, key) in [("撤销", "undo:", "z"), ("重做", "redo:", "Z"),
+                                      ("剪切", "cut:", "x"), ("复制", "copy:", "c"),
+                                      ("粘贴", "paste:", "v"), ("全选", "selectAll:", "a")] {
+            edit.addItem(withTitle: name, action: Selector(selector), keyEquivalent: key)
+        }
+        let windows = submenu("窗口")
+        windows.addItem(withTitle: "刷新控制台", action: #selector(Console.reload), keyEquivalent: "r").target = console
+        windows.addItem(withTitle: "最小化", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+        windows.addItem(withTitle: "关闭窗口", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        NSApp.windowsMenu = windows
+        NSApp.mainMenu = main
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        showPanel()
+        return false
+    }
+
+    @objc func showPanel() { console.show() }
     @objc func folder() { NSWorkspace.shared.open(data) }
     @objc func password() {
         guard let key = try? String(contentsOf: data.appendingPathComponent("admin.key"), encoding: .utf8) else { return }
@@ -75,6 +120,7 @@ final class Controller: NSObject, NSApplicationDelegate {
     }
 }
 let app = NSApplication.shared
+app.setActivationPolicy(.regular)
 let controller = Controller()
 app.delegate = controller
 app.run()

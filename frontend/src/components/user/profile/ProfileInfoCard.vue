@@ -58,8 +58,9 @@
               </div>
             </div>
 
-            <div class="grid gap-3 sm:grid-cols-3">
+            <div class="grid gap-3" :class="isDesktop ? 'sm:grid-cols-2' : 'sm:grid-cols-3'">
               <div
+                v-if="!isDesktop"
                 data-testid="profile-overview-metric-balance"
                 class="rounded-2xl bg-white/85 px-4 py-3 shadow-sm ring-1 ring-white/70 dark:bg-dark-900/60 dark:ring-dark-700"
               >
@@ -133,6 +134,7 @@
         </section>
 
         <section
+          v-if="!isDesktop"
           data-testid="profile-auth-bindings-panel"
           class="card border border-gray-100 bg-white/90 p-6 dark:border-dark-700 dark:bg-dark-900/50"
         >
@@ -180,6 +182,7 @@
 </template>
 
 <script setup lang="ts">
+import { isDesktop } from '@/desktop'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'

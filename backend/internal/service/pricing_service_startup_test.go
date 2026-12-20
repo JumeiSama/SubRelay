@@ -132,3 +132,20 @@ func TestPricingStartupBackgroundCheckKeepsLocalDataWhenHashFetchFails(t *testin
 	require.NotNil(t, p)
 	require.InDelta(t, 1e-6, p.InputCostPerToken, 1e-12)
 }
+
+// 即使旧版配置仍带着远端地址，桌面启动也只依赖本机模型目录。
+func TestDesktopPricingUsesLocalCatalog(t *testing.T) {
+	remote := &failingHashRemoteClient{}
+	svc := newStartupPricingService(t, remote)
+	svc.cfg.LocalDesktop = true
+	t.Cleanup(svc.Stop)
+	require.NoError(t, svc.Initialize())
+	require.NotEmpty(t, svc.pricingData)
+
+	// 缺失时交由调用方使用内置默认值，不回到服务器下载流程。
+	require.NoError(t, os.Remove(svc.getPricingFilePath()))
+	require.Error(t, svc.Initialize())
+	hashCalls, downloads := remote.counts()
+	require.Zero(t, hashCalls)
+	require.Zero(t, downloads)
+}

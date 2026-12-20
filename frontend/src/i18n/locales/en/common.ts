@@ -163,6 +163,13 @@ export default {
 
   // Navigation
   nav: {
+    poolDescription: 'Route requests by account group and priority',
+    groupDescription: 'Assign accounts and API keys to the same group',
+    limitedKey: 'Remove spending limits',
+    accountPool: 'Account pool',
+    copyGateway: 'Copy gateway URL',
+    desktopLogin: 'Copy the initial password from the SubRelay menu. Use your new password if you changed it.',
+    desktopKeyLimit: 'Local mode has no billing. Remove old spending limits to use this key.',
     dashboard: 'Dashboard',
     announcements: 'Announcements',
     apiKeys: 'API Keys',

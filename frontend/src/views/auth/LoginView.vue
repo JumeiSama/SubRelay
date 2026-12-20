@@ -7,7 +7,7 @@
           {{ t('auth.welcomeBack') }}
         </h2>
         <p class="mt-2 text-sm text-gray-500 dark:text-dark-400">
-          {{ t('auth.signInToAccount') }}
+          {{ t(isDesktop ? 'nav.desktopLogin' : 'auth.signInToAccount') }}
         </p>
       </div>
       <!-- Login Form -->
@@ -222,6 +222,7 @@
 </template>
 
 <script setup lang="ts">
+import { isDesktop } from '@/desktop'
 import { computed, ref, reactive, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -326,7 +327,7 @@ const totpUserEmailMasked = ref<string>('')
 const totpModalRef = ref<InstanceType<typeof TotpLoginModal> | null>(null)
 
 const formData = reactive({
-  email: '',
+  email: isDesktop ? 'admin@sub2api.local' : '',
   password: ''
 })
 

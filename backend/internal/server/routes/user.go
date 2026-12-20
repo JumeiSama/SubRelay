@@ -29,7 +29,7 @@ func RegisterUserRoutes(
 		user := authenticated.Group("/user")
 		{
 			user.GET("/profile", h.User.GetProfile)
-			if h.MCPOAuth != nil {
+			if !settingService.IsLocalDesktop() && h.MCPOAuth != nil {
 				user.GET("/mcp/config", h.MCPOAuth.ConnectionConfig)
 				user.GET("/mcp/grants", h.MCPOAuth.ListGrants)
 				user.DELETE("/mcp/grants/:id", h.MCPOAuth.RevokeGrant)
@@ -38,22 +38,26 @@ func RegisterUserRoutes(
 			}
 			user.PUT("/password", h.User.ChangePassword)
 			user.PUT("", h.User.UpdateProfile)
-			user.GET("/aff", h.User.GetAffiliate)
-			user.POST("/aff/transfer", h.User.TransferAffiliateQuota)
-			user.POST("/account-bindings/email/send-code", h.User.SendEmailBindingCode)
-			user.POST("/account-bindings/email", h.User.BindEmailIdentity)
-			user.DELETE("/account-bindings/:provider", h.User.UnbindIdentity)
-			user.POST("/auth-identities/bind/start", h.User.StartIdentityBinding)
+			if !settingService.IsLocalDesktop() {
+				user.GET("/aff", h.User.GetAffiliate)
+				user.POST("/aff/transfer", h.User.TransferAffiliateQuota)
+				user.POST("/account-bindings/email/send-code", h.User.SendEmailBindingCode)
+				user.POST("/account-bindings/email", h.User.BindEmailIdentity)
+				user.DELETE("/account-bindings/:provider", h.User.UnbindIdentity)
+				user.POST("/auth-identities/bind/start", h.User.StartIdentityBinding)
+			}
 			user.GET("/api-keys/:id/usage/daily", panelRateLimiter.Heavy(), h.Usage.GetMyAPIKeyDailyUsage)
-			user.GET("/platform-quotas", h.User.GetMyPlatformQuotas)
+			if !settingService.IsLocalDesktop() {
+				user.GET("/platform-quotas", h.User.GetMyPlatformQuotas)
 
-			// 通知邮箱管理
-			notifyEmail := user.Group("/notify-email")
-			{
-				notifyEmail.POST("/send-code", h.User.SendNotifyEmailCode)
-				notifyEmail.POST("/verify", h.User.VerifyNotifyEmail)
-				notifyEmail.PUT("/toggle", h.User.ToggleNotifyEmail)
-				notifyEmail.DELETE("", h.User.RemoveNotifyEmail)
+				// 通知邮箱管理
+				notifyEmail := user.Group("/notify-email")
+				{
+					notifyEmail.POST("/send-code", h.User.SendNotifyEmailCode)
+					notifyEmail.POST("/verify", h.User.VerifyNotifyEmail)
+					notifyEmail.PUT("/toggle", h.User.ToggleNotifyEmail)
+					notifyEmail.DELETE("", h.User.RemoveNotifyEmail)
+				}
 			}
 
 			// TOTP 双因素认证
@@ -93,13 +97,9 @@ func RegisterUserRoutes(
 		groups := authenticated.Group("/groups")
 		{
 			groups.GET("/available", h.APIKey.GetAvailableGroups)
-			groups.GET("/rates", h.APIKey.GetUserGroupRates)
-		}
-
-		// 用户可用渠道（非管理员接口）
-		channels := authenticated.Group("/channels")
-		{
-			channels.GET("/available", h.AvailableChannel.List)
+			if !settingService.IsLocalDesktop() {
+				groups.GET("/rates", h.APIKey.GetUserGroupRates)
+			}
 		}
 
 		// 使用记录（聚合统计属重查询，叠加更严格的按用户限流）
@@ -117,6 +117,17 @@ func RegisterUserRoutes(
 			usage.GET("/dashboard/models", h.Usage.DashboardModels)
 			usage.GET("/dashboard/snapshot-v2", h.Usage.DashboardSnapshotV2)
 			usage.POST("/dashboard/api-keys-usage", h.Usage.DashboardAPIKeysUsage)
+		}
+
+		// 本地仍需使用记录和密钥管理，后面的公告、兑换、套餐、渠道监控仅用于服务器。
+		if settingService.IsLocalDesktop() {
+			return
+		}
+
+		// 用户可用渠道（非管理员接口）
+		channels := authenticated.Group("/channels")
+		{
+			channels.GET("/available", h.AvailableChannel.List)
 		}
 
 		// 公告（用户可见）

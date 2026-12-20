@@ -138,6 +138,13 @@ func APIKeyAuthWithSubscriptionGoogle(apiKeyService *service.APIKeyService, subs
 		}
 
 		// 简易模式：跳过余额和订阅检查
+		if cfg.LocalDesktop {
+			if reason := desktopKeyRejection(apiKey); reason != "" {
+				abortWithGoogleError(c, 403, reason)
+				return
+			}
+		}
+
 		if cfg.RunMode == config.RunModeSimple {
 			c.Set(string(ContextKeyAPIKey), apiKey)
 			c.Set(string(ContextKeyUser), AuthSubject{

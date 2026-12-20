@@ -816,9 +816,17 @@ func ValidateEngineFingerprintSignalsJSON(raw string) error {
 	return openai.ValidateEngineFingerprintSignalsJSON(raw)
 }
 
+// IsLocalDesktop 让路由和公开设置使用同一个启动标志，不改变原有服务器的简易模式。
+func (s *SettingService) IsLocalDesktop() bool {
+	return s != nil && s.cfg != nil && s.cfg.LocalDesktop
+}
+
 // IsBackendModeEnabled checks if backend mode is enabled
 // Uses in-process atomic.Value cache with 60s TTL, zero-lock hot path
 func (s *SettingService) IsBackendModeEnabled(ctx context.Context) bool {
+	if s.IsLocalDesktop() {
+		return true
+	}
 	if cached, ok := backendModeCache.Load().(*cachedBackendMode); ok && cached != nil {
 		if time.Now().UnixNano() < cached.expiresAt {
 			return cached.value

@@ -352,6 +352,12 @@ func NewPricingService(cfg *config.Config, remoteClient PricingRemoteClient) *Pr
 
 // Initialize 初始化价格服务
 func (s *PricingService) Initialize() error {
+	// 本地网关仍需要模型元数据。直接加载随应用提供的目录，避免首次启动
+	// 的远程校验和后续定时同步，也不因旧文件的时间戳触发联网。
+	if s.cfg.LocalDesktop {
+		return s.loadPricingData(s.getPricingFilePath())
+	}
+
 	// 确保数据目录存在
 	if err := os.MkdirAll(s.cfg.Pricing.DataDir, 0755); err != nil {
 		logger.LegacyPrintf("service.pricing", "[Pricing] Failed to create data directory: %v", err)

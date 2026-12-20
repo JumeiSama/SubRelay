@@ -299,7 +299,7 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		balanceLowNotifyThreshold = v
 	}
 
-	return &PublicSettings{
+	result := &PublicSettings{
 		RegistrationEnabled:                 settings[SettingKeyRegistrationEnabled] == "true",
 		EmailVerifyEnabled:                  emailVerifyEnabled,
 		ForceEmailOnThirdPartySignup:        settings[SettingKeyForceEmailOnThirdPartySignup] == "true",
@@ -378,7 +378,46 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		RiskControlEnabled: settings[SettingKeyRiskControlEnabled] == "true",
 
 		AllowUserViewErrorRequests: settings[SettingKeyAllowUserViewErrorRequests] == "true",
-	}, nil
+	}
+	if s.IsLocalDesktop() {
+		// 只覆盖本次响应。旧数据库即使开通过注册或支付，也不会重新暴露这些入口。
+		result.SiteName = "SubRelay"
+		result.SiteSubtitle = "Mac 本地账号池"
+		result.SiteLogo = "/subrelay.svg"
+		result.APIBaseURL = "" // 前端跟随实际窗口地址，端口占用时可能不是 8080。
+		result.BackendModeEnabled = true
+		result.RegistrationEnabled = false
+		result.PromoCodeEnabled = false
+		result.InvitationCodeEnabled = false
+		result.PasswordResetEnabled = false
+		result.PaymentEnabled = false
+		result.PurchaseSubscriptionEnabled = false
+		result.PurchaseSubscriptionURL = ""
+		result.SubscriptionEnabled = false
+		result.AffiliateEnabled = false
+		result.BalanceLowNotifyEnabled = false
+		result.BalanceLowNotifyRechargeURL = ""
+		result.ModelPlazaEnabled = false
+		result.MCPEnabled = false
+		result.CustomMenuItems = ""
+		result.CustomEndpoints = ""
+		result.DocURL = ""
+		result.ContactInfo = ""
+		result.PluginManagementEnabled = false
+		result.ChannelMonitorEnabled = false
+		result.AvailableChannelsEnabled = false
+		result.AccountQuotaNotifyEnabled = false
+		result.LinuxDoOAuthEnabled = false
+		result.DingTalkOAuthEnabled = false
+		result.WeChatOAuthEnabled = false
+		result.WeChatOAuthOpenEnabled = false
+		result.WeChatOAuthMPEnabled = false
+		result.WeChatOAuthMobileEnabled = false
+		result.OIDCOAuthEnabled = false
+		result.GitHubOAuthEnabled = false
+		result.GoogleOAuthEnabled = false
+	}
+	return result, nil
 }
 
 // channelMonitorIntervalMin / channelMonitorIntervalMax bound the default interval

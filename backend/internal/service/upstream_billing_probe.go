@@ -306,7 +306,10 @@ func ProvideUpstreamBillingProbeService(
 ) *UpstreamBillingProbeService {
 	svc := NewUpstreamBillingProbeService(accountRepo, accountTestService, settingService)
 	svc.SetLeaderLock(lockCache, db)
-	svc.Start()
+	// 不在本机周期性查询旧账号的上游费率，按需测试仍由管理员手动发起。
+	if !settingService.IsLocalDesktop() {
+		svc.Start()
+	}
 	return svc
 }
 

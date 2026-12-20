@@ -186,6 +186,13 @@ func apiKeyAuthWithSubscription(apiKeyService *service.APIKeyService, subscripti
 
 		// ── 4. SimpleMode → early return ─────────────────────────────
 
+		if cfg.LocalDesktop {
+			if reason := desktopKeyRejection(apiKey); reason != "" {
+				AbortWithError(c, 403, "DESKTOP_KEY_UNAVAILABLE", reason)
+				return
+			}
+		}
+
 		if cfg.RunMode == config.RunModeSimple {
 			c.Set(string(ContextKeyAPIKey), apiKey)
 			c.Set(string(ContextKeyUser), AuthSubject{
@@ -482,4 +489,19 @@ func abortIfAPIKeyLookupClientGone(c *gin.Context, err error) bool {
 	}
 	logger.FromContext(ctx).Warn("api key lookup failed", zap.Error(err))
 	return false
+}
+
+// 简易模式会跳过计费阶段（包括密钥过期检查）。旧的普通用户和设有消费上限的
+// 密钥不能因此变成无限制密钥。管理员可以移除旧限额，或为本机另建密钥。
+func desktopKeyRejection(key *service.APIKey) string {
+	if !key.User.IsAdmin() {
+		return "仅允许本机管理员的 API 密钥"
+	}
+	if key.Status == service.StatusAPIKeyExpired || key.IsExpired() {
+		return "API 密钥已过期"
+	}
+	if key.Status == service.StatusAPIKeyQuotaExhausted || key.Quota > 0 || key.HasRateLimits() {
+		return "本地模式不计费，请创建无消费限额的密钥或移除原限额"
+	}
+	return ""
 }

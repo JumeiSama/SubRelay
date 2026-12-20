@@ -3,6 +3,7 @@
  * Manages user authentication state, login/logout, token refresh, and token persistence
  */
 
+import { isDesktop } from '@/desktop'
 import { defineStore } from 'pinia'
 import { ref, computed, readonly } from 'vue'
 import { authAPI, isTotp2FARequired, passkeyAPI, type LoginResponse } from '@/api'
@@ -96,7 +97,7 @@ export const useAuthStore = defineStore('auth', () => {
     return user.value?.role === 'admin'
   })
 
-  const isSimpleMode = computed(() => runMode.value === 'simple')
+  const isSimpleMode = computed(() => isDesktop || runMode.value === 'simple')
   const hasPendingAuthSession = computed(() => pendingAuthSession.value !== null)
 
   // ==================== Actions ====================

@@ -23,6 +23,7 @@
 </template>
 
 <script setup lang="ts">
+import { isDesktop } from '@/desktop'
 import '@/styles/onboarding.css'
 import { computed, onMounted } from 'vue'
 import { useAppStore } from '@/stores'
@@ -39,7 +40,7 @@ const isAdmin = computed(() => authStore.user?.role === 'admin')
 
 const { replayTour } = useOnboardingTour({
   storageKey: isAdmin.value ? 'admin_guide' : 'user_guide',
-  autoStart: true
+  autoStart: !isDesktop
 })
 
 const onboardingStore = useOnboardingStore()
