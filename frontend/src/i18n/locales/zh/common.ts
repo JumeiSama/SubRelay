@@ -183,6 +183,8 @@ export default {
     lanAllow: '允许局域网连接',
     lanHint: '同一子网的设备可使用 API 密钥调用网关。管理控制台仅限本机使用。',
     lanAdapter: '共享网卡与 IPv4 地址',
+    lanIP: '局域网 IP',
+    lanCopyIP: '复制局域网 IP',
     lanCopy: '复制局域网 API 地址',
     lanPrivacy: 'HTTP 会明文传输密钥和请求内容，请仅在可信网络中开启。退出应用后共享自动关闭。',
     lanOffline: '未找到可用的私有 IPv4 地址，请连接 Wi-Fi 或以太网后刷新。',

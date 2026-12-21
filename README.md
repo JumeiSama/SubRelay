@@ -2,15 +2,15 @@
 
 SubRelay 是基于 Sub2API 的 Mac 本地账号池。用独立窗口管理上游账号，把同一组账号接到一个本机 API 地址。内置 PostgreSQL、Redis 和 Mihomo，无需 Docker。
 
-**[下载 Mac ARM64 版](https://github.com/JumeiSama/SubRelay/releases/download/subrelay-mac-0.3.2/SubRelay-0.3.2-macOS-arm64.dmg)** · [项目官网](https://subrelay.luxsylva.tech/) · [安装与升级](desktop/mac/README.md) · [版本记录](https://github.com/JumeiSama/SubRelay/releases)
+**[下载 Mac ARM64 版](https://github.com/JumeiSama/SubRelay/releases/download/subrelay-mac-0.3.3/SubRelay-0.3.3-macOS-arm64.dmg)** · [项目官网](https://subrelay.luxsylva.tech/) · [安装与升级](desktop/mac/README.md) · [版本记录](https://github.com/JumeiSama/SubRelay/releases)
 
-## 0.3.2 · 局域网 API 共享
+## 0.3.3 · 顶栏显示局域网 IP
 
-在窗口顶部点击「局域网」，选择 Wi-Fi 或以太网的私有 IPv4 地址，打开「允许局域网连接」。点击弹窗中的地址复制到同一子网的客户端，并填写 API 密钥。本机网关地址保持不变，管理控制台只在本机开放。
+窗口右上角直接显示所选网卡的局域网 IP。点击「局域网」可切换网卡、复制纯 IP。打开「允许局域网连接」后，顶栏显示「共享中」和实际监听的 IP。点击该入口即可复制完整 API 地址，和 API 密钥一起填入同一子网的客户端。本机网关地址保持不变，管理控制台只在本机开放。
 
 共享默认关闭，退出应用后自动停止。HTTP 会明文传输密钥与请求内容，请仅在可信网络使用。详见[局域网访问与排查](desktop/mac/README.md#局域网访问)。
 
-[查看 0.3.2 更新说明](https://github.com/JumeiSama/SubRelay/releases/tag/subrelay-mac-0.3.2) · [下载 SHA-256 校验文件](https://github.com/JumeiSama/SubRelay/releases/download/subrelay-mac-0.3.2/SubRelay-0.3.2-macOS-arm64.dmg.sha256)
+[查看 0.3.3 更新说明](https://github.com/JumeiSama/SubRelay/releases/tag/subrelay-mac-0.3.3) · [下载 SHA-256 校验文件](https://github.com/JumeiSama/SubRelay/releases/download/subrelay-mac-0.3.3/SubRelay-0.3.3-macOS-arm64.dmg.sha256)
 
 ## 0.3.1
 

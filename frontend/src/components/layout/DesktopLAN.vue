@@ -1,8 +1,9 @@
 <template>
   <button type="button" class="lan-button" :class="{ sharing: state?.active }"
-    aria-haspopup="dialog" :aria-expanded="open" @click="show">
-    <span aria-hidden="true" />
+    :title="t('nav.lanTitle')" aria-haspopup="dialog" :aria-expanded="open" @click="show">
+    <span class="lan-dot" aria-hidden="true" />
     {{ t(state?.active ? 'nav.lanOn' : 'nav.lan') }}
+    <span v-if="ip" class="lan-ip">{{ ip }}</span>
   </button>
 
   <BaseDialog :show="open" :title="t('nav.lanTitle')" width="narrow" @close="open = false">
@@ -10,18 +11,13 @@
       <div class="flex items-center justify-between gap-4">
         <strong>{{ t('nav.lanAllow') }}</strong>
         <RelayControl kind="switch" size="md" :label="t('nav.lanAllow')" :value="!!state?.active"
-          :disabled="!state?.active && !selected" :pending="saving" @toggle="toggle" />
+          :disabled="!state || (!state.active && !selected)" :pending="saving" @toggle="toggle" />
       </div>
       <p>{{ t('nav.lanHint') }}</p>
       <p v-if="error" role="alert" class="lan-error">{{ error }}</p>
       <p v-if="!state && !error" role="status">{{ t('common.loading') }}</p>
       <template v-if="state">
-        <div v-if="state.active" class="lan-url">
-          <span>{{ t('nav.lanCopy') }}</span>
-          <RelayControl kind="copy" :label="state.url" :title="t('nav.lanCopy')" :copied="copied"
-            :press="copyAddress" />
-        </div>
-        <label v-else-if="state.addresses.length" class="grid gap-2">
+        <label v-if="!state.active && state.addresses.length" class="grid gap-2">
           {{ t('nav.lanAdapter') }}
           <select v-model="selected" class="input" :disabled="saving">
             <option v-for="addr in state.addresses" :key="addr.device + addr.prefix" :value="addr">
@@ -29,7 +25,17 @@
             </option>
           </select>
         </label>
-        <p v-else role="status">{{ t('nav.lanOffline') }}</p>
+        <p v-else-if="!state.active" role="status">{{ t('nav.lanOffline') }}</p>
+        <div v-if="ip" class="lan-address">
+          <span>{{ t('nav.lanIP') }}</span>
+          <RelayControl kind="copy" :label="ip" :title="t('nav.lanCopyIP')" :copied="ipCopied"
+            :press="copyIP" />
+        </div>
+        <div v-if="state.active && state.url" class="lan-address lan-url">
+          <span>{{ t('nav.lanCopy') }}</span>
+          <RelayControl kind="copy" :label="state.url" :title="t('nav.lanCopy')" :copied="copied"
+            :press="copyAddress" />
+        </div>
       </template>
       <p>{{ t('nav.lanPrivacy') }}</p>
       <button v-if="error || !state?.addresses.length" type="button" class="btn btn-secondary"
@@ -39,7 +45,7 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { apiClient } from '@/api/client'
 import { useClipboard } from '@/composables/useClipboard'
@@ -50,12 +56,20 @@ type Address = { device: string, prefix: string }
 type LANState = { addresses: Address[], active: Address | null, url: string }
 const { t } = useI18n()
 const { copied, copyToClipboard } = useClipboard()
+const { copied: ipCopied, copyToClipboard: copyIPText } = useClipboard()
 const open = ref(false)
 const saving = ref(false)
 const loading = ref(false)
 const error = ref('')
 const selected = ref<Address>()
 const state = ref<LANState>()
+// 网卡前缀保留了主机位。仅显示和复制时去掉掩码，绑定请求仍提交完整前缀，
+// 这样多网卡切换不会改变后端校验的网段。共享期间以实际监听的网卡为准。
+const ip = computed(() => {
+  if (!state.value) return ''
+  return (state.value.active ?? selected.value)?.prefix.split('/')[0] ?? ''
+})
+watch(ip, () => { ipCopied.value = false })
 const endpoint = '/admin/lan'
 let timer: number | undefined
 let revision = 0
@@ -81,7 +95,10 @@ async function refresh() {
       error.value = ''
     }
   } catch {
-    if (request === revision) error.value = t('nav.lanReadError')
+    if (request === revision) {
+      error.value = t('nav.lanReadError')
+      state.value = undefined
+    }
   } finally {
     loading.value = false
   }
@@ -108,18 +125,28 @@ async function toggle(enabled: boolean) {
   }
 }
 
+async function copyIP() {
+  if (ip.value) await copyIPText(ip.value)
+}
+
 async function copyAddress() {
   if (state.value?.url) await copyToClipboard(state.value.url)
 }
 
 onMounted(() => {
   void refresh()
-  // 后端在 DHCP 换址时主动停止共享，仅在需要时同步可见状态。
-  timer = window.setInterval(() => {
-    if ((state.value?.active || open.value) && !error.value) void refresh()
-  }, 5000)
+  // 顶栏在未开启共享时也显示地址。可见时跟踪 DHCP 换址，窗口恢复时立即刷新，
+  // 避免隐藏期间轮询，也避免用户从休眠唤醒后复制旧地址。
+  document.addEventListener('visibilitychange', refreshVisible)
+  timer = window.setInterval(refreshVisible, 5000)
 })
-onBeforeUnmount(() => window.clearInterval(timer))
+function refreshVisible() {
+  if (!document.hidden && (!open.value || !error.value || !state.value)) void refresh()
+}
+onBeforeUnmount(() => {
+  window.clearInterval(timer)
+  document.removeEventListener('visibilitychange', refreshVisible)
+})
 </script>
 
 <style scoped>
@@ -136,12 +163,13 @@ onBeforeUnmount(() => window.clearInterval(timer))
   font-weight: 600;
   white-space: nowrap;
 }
-.lan-button span { width: 7px; height: 7px; border-radius: 50%; background: currentColor }
+.lan-ip { font-variant-numeric: tabular-nums }
+.lan-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor }
 .lan-button:hover, .lan-button.sharing { color: var(--accent); background: var(--tint) }
 .lan-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
-.lan-settings, .lan-url { display: grid; gap: 16px; color: var(--ink) }
+.lan-settings { display: grid; gap: 16px; color: var(--ink) }
 .lan-settings strong { font-size: 15px }
 .lan-settings p { line-height: 1.65; color: var(--secondary) }
 .lan-settings .lan-error { color: var(--danger) }
-.lan-url { justify-items: start; gap: 8px }
+.lan-address { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px }
 </style>

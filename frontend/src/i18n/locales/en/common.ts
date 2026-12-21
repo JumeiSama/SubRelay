@@ -183,6 +183,8 @@ export default {
     lanAllow: 'Allow LAN connections',
     lanHint: 'Devices on this subnet can call the gateway with an API key. The console stays on this Mac.',
     lanAdapter: 'Network interface and IPv4 address',
+    lanIP: 'LAN IP',
+    lanCopyIP: 'Copy LAN IP',
     lanCopy: 'Copy LAN API URL',
     lanPrivacy: 'HTTP sends keys and requests in plain text. Only share on a trusted network. Quitting the app stops sharing.',
     lanOffline: 'No private IPv4 address found. Connect to Wi-Fi or Ethernet and refresh.',
