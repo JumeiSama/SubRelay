@@ -1,4 +1,4 @@
-# SubRelay 0.3.7 · Apple Silicon
+# SubRelay 0.3.8 · Apple Silicon
 
 将 SubRelay.app 拖入 Applications，打开后直接进入账号池。控制台只接受本次启动的应用会话，无需邮箱或密码。菜单栏只显示图标，点击即可打开控制台、检查更新或退出。数据目录可从窗口顶部的 SubRelay 菜单打开。
 
@@ -57,6 +57,12 @@
 2. 新节点默认关闭。点击「选择节点」，按名称或状态筛选，逐项勾选或「全选结果」。切换筛选保留选择，收起列表或切换订阅会清空选择。点击「批量启用」或「批量停用」一次应用，每批最多重启一次内核。启用后才分配端口，停用时自动跳过仍被账号或备用代理引用的节点。升级时会自动回收未引用的旧端口。在代理表测试延迟与出口 IP。编辑上游账号，选择 M · 开头的代理并保存。需要固定出口的账号都要单独绑定，未绑定的账号仍可以直连。
 3. 各链接每 6 小时独立更新，自动更新失败后 15 分钟重试，失败时保留最后一次成功下载的配置。可单独更新、更换来源或删除。旧版单订阅自动迁移为「原有订阅」。同一订阅内同名节点沿用旧绑定，不同订阅的同名节点使用独立端口。删除订阅后，未绑定的端口自动回收，已绑定的端口继续拒绝连接。解除账号和备用引用后，约一分钟内自动回收。重新添加须重新绑定账号，移除的节点若仍有引用则拒绝连接，否则回收端口。更新期间会重启内核，现有连接会中断。请预留 31000–32999 本地端口。订阅、节点密钥保存在本机数据目录，请勿分享。
 
+### 代理故障排查
+
+- 在「IP管理 → Mihomo」点击「重启内核」。这会从本地副本启动新进程，保留端口、代理记录和账号绑定，不会重新下载订阅。活动代理连接会断开，建议避开进行中的请求。
+- 启动时检查每个本机代理入口的认证响应，并用 macOS 的 lsof 核实端口由当前进程监听。冲突时阻断托管线路，关闭占用端口的程序后再试。运行中每 5 秒轮流检查一个端口。进程退出或同一入口连续两次无响应时会自动尝试重启，每分钟最多 3 次。定时器停顿达到 30 秒时按唤醒处理。
+- 若显示上游超时、拒绝连接或解析失败，请检查网络、DNS 和节点服务。多个端口可能指向同一主机，建议选择另一台服务器测试。远端超时不会触发本机内核反复重启。Mihomo 面板只显示最近一分钟的错误分类，不回显访问目标。
+
 内含未修改的 [Mihomo v1.19.35 源码对应版本](https://github.com/MetaCubeX/mihomo/tree/v1.19.35)，许可证 GPLv3。
 
 ## 构建
@@ -71,7 +77,7 @@
 (cd frontend && pnpm install --frozen-lockfile)
 npm --prefix glass ci
 bash desktop/mac/build.sh
-(cd work/release-19 && shasum -a 256 -c SubRelay-0.3.7-macOS-arm64.dmg.sha256)
+(cd work/release-20 && shasum -a 256 -c SubRelay-0.3.8-macOS-arm64.dmg.sha256)
 ```
 
 控制台与官网共用 [Liquid Glass 控件及构建脚本](../../glass/README.md)。生成桌面安装包时请运行完整的构建脚本，确保在 Go 嵌入资源前装入控件和样式。
@@ -80,6 +86,6 @@ bash desktop/mac/build.sh
 
 构建脚本会下载并校验 [Sparkle 2.11.0](https://github.com/sparkle-project/Sparkle/releases/tag/2.11.0)，也可以预先将官方 tar.xz 放在 `work/sparkle-2.11.0/` 下。普通构建只使用 `desktop/mac/sparkle.pub` 中的公钥。正式发布需要在 macOS 钥匙串中保留账户名为 `com.jumeisama.sub2api` 的 Sparkle 私钥。请加密备份私钥，切勿提交或上传。丢失密钥后，已安装的临时签名版本将无法信任新密钥签发的更新。
 
-1. 递增 `backend/cmd/server/VERSION` 与 `package.sh` 的构建号。运行完整构建，将本次更新说明写入纯文本文件，例如 `work/notes19.txt`。
-2. 在仓库根目录执行 `bash desktop/mac/appcast.sh work/release-19 work/notes19.txt`。按实际构建号替换路径。脚本会校验镜像、嵌入说明、签署清单和镜像并验证签名。重新打包或修改说明后需要重新生成清单。
-3. 创建标签为 `subrelay-mac-0.3.7`（替换为实际版本号）的 GitHub Release 草稿。同时上传 DMG、对应的 `.sha256` 和 `appcast.xml`。核对附件后再发布为 Latest，确保 [稳定版更新清单](https://github.com/JumeiSama/SubRelay/releases/latest/download/appcast.xml) 始终可用。发布后下载此清单与本地逐字节比对，并从应用内检查更新。可在没有签名私钥的 Mac 上执行 `bash desktop/mac/verify-update.sh work/release-19`，独立核对版本、下载地址及两份签名。
+1. 递增 `backend/cmd/server/VERSION` 与 `package.sh` 的构建号。运行完整构建，将本次更新说明写入纯文本文件，例如 `work/notes20.txt`。
+2. 在仓库根目录执行 `bash desktop/mac/appcast.sh work/release-20 work/notes20.txt`。按实际构建号替换路径。脚本会校验镜像、嵌入说明、签署清单和镜像并验证签名。重新打包或修改说明后需要重新生成清单。
+3. 创建标签为 `subrelay-mac-0.3.8`（替换为实际版本号）的 GitHub Release 草稿。同时上传 DMG、对应的 `.sha256` 和 `appcast.xml`。核对附件后再发布为 Latest，确保 [稳定版更新清单](https://github.com/JumeiSama/SubRelay/releases/latest/download/appcast.xml) 始终可用。发布后下载此清单与本地逐字节比对，并从应用内检查更新。可在没有签名私钥的 Mac 上执行 `bash desktop/mac/verify-update.sh work/release-20`，独立核对版本、下载地址及两份签名。

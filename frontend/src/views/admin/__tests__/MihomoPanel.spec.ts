@@ -43,4 +43,26 @@ describe('MihomoPanel', () => {
     expect(panel.text()).toContain('已选 1')
     expect(panel.emitted('changed')).toHaveLength(2)
   })
+  it('restarts offline without sending a subscription draft or dropping the current selection', async () => {
+    const data = { ...result([31000, 31001]).data, ports: 2, sharedHostMax: 2, warning: '上游连接超时' }
+    get.mockResolvedValueOnce({ data })
+    post.mockResolvedValueOnce({ data: { ...data, warning: '', lastRestart: '手动重启完成' } })
+    const panel = mount(MihomoPanel)
+    await flushPromises()
+    expect(panel.text()).toContain('共用同一上游主机')
+    expect(panel.text()).toContain('上游连接超时')
+    const action = (name: string) => panel.findAll('button').find(b => b.text().includes(name))!
+    await action('选择节点').trigger('click')
+    await panel.get('input[type=search]').setValue('Tokyo')
+    await panel.get('input[type=checkbox]').setValue(true)
+    await action('重启内核').trigger('click')
+    await flushPromises()
+    expect(JSON.parse(JSON.stringify(post.mock.calls.at(-1)![1]))).toEqual({ action: 'restart' })
+    expect(panel.text()).toContain('手动重启完成')
+    expect(panel.text()).toContain('已选 1')
+    expect(panel.text()).not.toContain('上游连接超时')
+    expect((panel.get('input[type=search]').element as HTMLInputElement).value).toBe('Tokyo')
+    panel.unmount()
+  })
+
 })

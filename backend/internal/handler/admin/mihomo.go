@@ -30,6 +30,8 @@ type subscription struct {
 	Count           int
 	// 每次从 YAML 重建展示列表，避免把上游凭据或过期的选择状态返回给界面。
 	nodes []string
+	// 仅在内存中计算启用节点共用的上游主机数量，不返回主机名和端口。
+	hosts map[string]int
 }
 type feedState struct {
 	Feeds []subscription
@@ -53,6 +55,10 @@ type engine struct {
 	status   string
 	failures map[int]string
 	retry    map[int]time.Time
+	// 监控状态仅供本次运行使用，不写进含订阅的持久配置。
+	monitor  coreMonitor
+	warnings *coreWarnings
+	closed   chan struct{}
 }
 
 var core engine
@@ -61,6 +67,10 @@ var core engine
 func StopCore() {
 	core.Lock()
 	defer core.Unlock()
+	if core.closed != nil {
+		close(core.closed)
+		core.closed = nil
+	}
 	core.stop()
 }
 func (e *engine) stop() {
@@ -155,6 +165,7 @@ func makeConfig(s *feedState) ([]byte, int, error) {
 		}
 		f.Count = 0
 		f.nodes = nil
+		f.hosts = make(map[string]int)
 		for _, p := range feed.Proxies {
 			switch p["type"] {
 			case "http", "socks5", "ss", "ssr", "vmess", "vless", "trojan", "hysteria2", "tuic", "anytls", "snell":
@@ -180,6 +191,9 @@ func makeConfig(s *feedState) ([]byte, int, error) {
 			for _, key := range []string{"dialer-proxy", "interface-name", "routing-mark", "certificate", "private-key", "ca", "ca-str", "ip-version"} {
 				delete(p, key)
 			}
+			if host, ok := p["server"].(string); ok && host != "" {
+				f.hosts[strings.ToLower(strings.TrimSuffix(host, "."))]++
+			}
 			target := fmt.Sprintf("exit-%d", s.Ports[name])
 			p["name"] = target
 			active[name] = target
@@ -198,7 +212,7 @@ func makeConfig(s *feedState) ([]byte, int, error) {
 		}
 		listeners = append(listeners, nodeMap{"type": "http", "name": fmt.Sprintf("in-%d", port), "listen": "127.0.0.1", "port": port, "proxy": target})
 	}
-	b, err := json.Marshal(nodeMap{"mode": "rule", "log-level": "silent", "authentication": []string{"desktop:" + s.Password}, "listeners": listeners, "proxies": proxies, "rules": []string{"MATCH,REJECT"}})
+	b, err := json.Marshal(nodeMap{"mode": "rule", "log-level": "warning", "tcp-concurrent": true, "authentication": []string{"desktop:" + s.Password}, "listeners": listeners, "proxies": proxies, "rules": []string{"MATCH,REJECT"}})
 	return b, len(active), err
 }
 
@@ -275,18 +289,8 @@ func (e *engine) apply(s feedState, svc service.AdminService) error {
 			return err
 		}
 	}
-	bin := os.Getenv("MIHOMO_BIN")
-	if err = os.WriteFile("core.next", cfg, 0600); err != nil {
+	if err = validateCore(cfg); err != nil {
 		return err
-	}
-	run := func(args ...string) *exec.Cmd {
-		cmd := exec.Command(bin, args...)
-		cmd.Env = []string{"HOME=" + os.Getenv("DATA_DIR"), "PATH=/usr/bin:/bin"}
-		return cmd
-	}
-	dir := os.Getenv("DATA_DIR")
-	if run("-t", "-d", dir, "-f", dir+"/core.next").Run() != nil {
-		return errors.New("Mihomo 配置校验失败")
 	}
 	data, err := json.Marshal(s)
 	if err != nil {
@@ -298,52 +302,14 @@ func (e *engine) apply(s feedState, svc service.AdminService) error {
 	if err = os.Rename("subscription.tmp", "subscription.json"); err != nil {
 		return err
 	}
-	service.DesktopCoreBlocked.Store(true)
-	e.stop()
-	e.feedState = s
+	// 订阅已持久化。即使内核暂时无法绑定端口，也应同步代理记录，使后续仅重启
+	// 内核即可恢复。启动失败时 DesktopCoreBlocked 保持开启，不会使用冲突的端口。
+	launchErr := e.launch(s, n)
+	if launchErr != nil {
+		e.status = launchErr.Error()
+	}
 	if len(s.Ports) == 0 {
-		e.status = "尚未导入订阅"
-		if len(s.Feeds) > 0 {
-			e.status = "尚未启用节点，不占用代理端口"
-		}
-		return nil
-	}
-	// 端口预检避免把其它进程的监听误认为是当前订阅的代理。
-	for _, port := range s.Ports {
-		ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))
-		if err != nil {
-			return fmt.Errorf("本机端口 %d 已被占用，已阻断托管线路", port)
-		}
-		ln.Close()
-	}
-	cmd := run("-d", dir, "-f", dir+"/core.next")
-	if err = cmd.Start(); err != nil {
-		return errors.New("无法启动内核")
-	}
-	done := make(chan struct{})
-	e.cmd = cmd
-	e.done = done
-	go func() { cmd.Wait(); service.DesktopCoreBlocked.Store(true); close(done) }()
-	// 仅在所有端口由本次内核成功提供服务后才写入账号可选代理。
-	deadline := time.Now().Add(5 * time.Second)
-	for _, port := range s.Ports {
-		for {
-			conn, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", port), 150*time.Millisecond)
-			if err == nil {
-				conn.Close()
-				break
-			}
-			if !e.alive() || time.Now().After(deadline) {
-				e.stop()
-				return errors.New("内核未就绪，请检查端口或节点配置")
-			}
-			time.Sleep(60 * time.Millisecond)
-		}
-	}
-	service.DesktopCoreBlocked.Store(false)
-	if !e.alive() {
-		service.DesktopCoreBlocked.Store(true)
-		return errors.New("内核启动失败")
+		return launchErr
 	}
 	all, err := svc.GetAllProxies(context.Background())
 	if err != nil {
@@ -374,11 +340,7 @@ func (e *engine) apply(s feedState, svc service.AdminService) error {
 			return errors.New("代理入库失败，请检查端口冲突")
 		}
 	}
-	e.status = fmt.Sprintf("已启用 %d 个节点", n)
-	if blocked := len(s.Ports) - n; blocked > 0 {
-		e.status += fmt.Sprintf(" · 已阻断 %d 个失效节点", blocked)
-	}
-	return nil
+	return launchErr
 }
 
 type feedRequest struct {
@@ -504,6 +466,13 @@ func (s feedState) change(req feedRequest) (feedState, error) {
 	return s, nil
 }
 func (h *ProxyHandler) syncFeed(req feedRequest) string {
+	if req.Action == "restart" {
+		// 重启不得触发刷新、回收、创建代理或写入账号绑定。
+		if err := core.restart("手动重启"); err != nil {
+			return err.Error()
+		}
+		return ""
+	}
 	s, err := core.feedState.change(req)
 	if err == nil {
 		// 勾选中可能包含已处于目标状态的节点，重复提交不应打断现有连接。
@@ -545,9 +514,22 @@ func (h *ProxyHandler) RegisterCore(group *gin.RouterGroup) {
 			}
 		}
 	}
-	go func() {
-		for range time.Tick(time.Minute) {
+	core.closed = make(chan struct{})
+	go core.watch(core.closed)
+	go func(closed <-chan struct{}) {
+		task := time.NewTicker(time.Minute)
+		defer task.Stop()
+		for {
+			select {
+			case <-closed:
+				return
+			case <-task.C:
+			}
 			core.Lock()
+			if core.closed != closed {
+				core.Unlock()
+				return
+			}
 			// 账号稍后解绑时也要自动回收。无变更时不重启内核。
 			candidate := core.feedState
 			if changed, err := candidate.reclaim(h.adminService); err == nil && changed {
@@ -564,10 +546,14 @@ func (h *ProxyHandler) RegisterCore(group *gin.RouterGroup) {
 			}
 			core.Unlock()
 		}
-	}()
+	}(core.closed)
 	handler := func(c *gin.Context) {
 		core.Lock()
 		defer core.Unlock()
+		if core.closed == nil {
+			response.BadRequest(c, "服务正在退出")
+			return
+		}
 		msg := ""
 		if c.Request.Method == "POST" {
 			var input feedRequest
@@ -579,14 +565,21 @@ func (h *ProxyHandler) RegisterCore(group *gin.RouterGroup) {
 			msg = h.syncFeed(input)
 		}
 		feeds := []gin.H{}
+		hosts := make(map[string]int)
+		shared := 0
 		for _, f := range core.Feeds {
+			for host, count := range f.hosts {
+				hosts[host] += count
+				shared = max(shared, hosts[host])
+			}
 			nodes := []gin.H{}
 			for _, name := range f.nodes {
 				nodes = append(nodes, gin.H{"name": name, "port": core.Ports[f.key(name)]})
 			}
 			feeds = append(feeds, gin.H{"nodes": nodes, "id": f.ID, "name": f.Name, "auto": f.URL != "", "updated": f.Updated, "count": f.Count, "error": core.failures[f.ID]})
 		}
-		response.Success(c, gin.H{"running": core.alive(), "status": core.status, "feeds": feeds, "error": msg})
+		response.Success(c, gin.H{"running": core.alive(), "status": core.status, "feeds": feeds, "error": msg,
+			"sharedHostMax": shared, "ports": len(core.Ports), "lastRestart": core.monitor.lastRestart, "warning": core.notice()})
 	}
 	group.GET("/mihomo", handler)
 	group.POST("/mihomo", handler)

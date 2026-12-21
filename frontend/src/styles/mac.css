@@ -232,6 +232,9 @@ html.subrelay body button.select-trigger-error { border-color: var(--danger) }
 .subrelay .relay-feeds label:has(input:checked) { background: var(--tint) }
 .subrelay .relay-feeds .text-red-500 { color: var(--danger) }
 .subrelay .relay-feeds { padding: 14px 16px }
+.subrelay .relay-core-info { color: var(--secondary); line-height: 1.6 }
+.subrelay .relay-core-info strong { display: block; flex-basis: 100% }
+.subrelay .relay-feeds button[aria-busy] { gap: 6px; min-width: 104px }
 .subrelay .relay-feeds label { overflow-wrap: anywhere }
 .subrelay .relay-feeds input[type=search] { background: var(--canvas) }
 

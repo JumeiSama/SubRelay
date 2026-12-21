@@ -2,7 +2,15 @@
 
 SubRelay 是基于 Sub2API 的 Mac 本地账号池。用独立窗口管理上游账号，把同一组账号接到一个本机 API 地址。内置 PostgreSQL、Redis 和 Mihomo，无需 Docker。
 
-**[下载 Mac ARM64 版](https://github.com/JumeiSama/SubRelay/releases/download/subrelay-mac-0.3.7/SubRelay-0.3.7-macOS-arm64.dmg)** · [项目官网](https://subrelay.luxsylva.tech/) · [安装与升级](desktop/mac/README.md) · [版本记录](https://github.com/JumeiSama/SubRelay/releases)
+**[下载 Mac ARM64 版](https://github.com/JumeiSama/SubRelay/releases/download/subrelay-mac-0.3.8/SubRelay-0.3.8-macOS-arm64.dmg)** · [项目官网](https://subrelay.luxsylva.tech/) · [安装与升级](desktop/mac/README.md) · [版本记录](https://github.com/JumeiSama/SubRelay/releases)
+
+## 0.3.8 · 重启代理内核与自动恢复
+
+「IP管理 → Mihomo」支持重启内核，保留本机端口、订阅和账号绑定。应用会检查代理入口，在内核退出、连续无响应或电脑唤醒后尝试恢复。切换过程中托管线路暂停使用，已有连接会中断。
+
+若多个节点共用同一上游主机，界面会显示提醒。遇到上游连接超时时，请换不同的服务器或网络测试。
+
+[查看 0.3.8 更新说明](https://github.com/JumeiSama/SubRelay/releases/tag/subrelay-mac-0.3.8) · [下载 SHA-256 校验文件](https://github.com/JumeiSama/SubRelay/releases/download/subrelay-mac-0.3.8/SubRelay-0.3.8-macOS-arm64.dmg.sha256)
 
 ## 0.3.7 · 修复 API 密钥列表排版
 

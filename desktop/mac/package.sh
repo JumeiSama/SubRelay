@@ -8,7 +8,7 @@ trap 'rm -rf "$stage"' EXIT
 # 构建号单独递增，保留每次打包的独立目录，便于校验和回归测试。
 version=$(cat backend/cmd/server/VERSION)
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "版本号格式错误" >&2; exit 1; }
-build=19
+build=20
 sparkle=$(bash desktop/mac/sparkle.sh)
 out="work/release-$build"
 mkdir -p "$out"

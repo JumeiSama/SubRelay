@@ -4,8 +4,23 @@
       <strong>Mihomo · {{ state.feeds.length }} 个订阅</strong>
       <span :class="state.running ? 'badge badge-success' : 'badge'">{{ state.running ? '运行中' : '未运行' }}</span>
       <span class="text-sm">{{ state.status }}</span>
-      <RelayControl v-if="isDesktop" class="ml-auto" kind="create" label="添加订阅" :disabled="busy" :press="() => edit()" />
-      <button v-else class="btn btn-primary ml-auto" :disabled="busy" @click="edit()">添加订阅</button>
+      <div class="ml-auto flex flex-wrap items-center gap-2">
+        <button v-if="state.ports" class="btn btn-secondary" :disabled="busy" :aria-busy="restarting"
+          title="从本机配置重启 Mihomo，现有代理连接会中断。端口、订阅与账号绑定不变。"
+          @click="sync('restart')">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" :class="{'motion-safe:animate-spin': restarting}">
+            <path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/>
+          </svg>{{ restarting ? '重启中…' : '重启内核' }}
+        </button>
+        <RelayControl v-if="isDesktop" kind="create" label="添加订阅" :disabled="busy" :press="() => edit()" />
+        <button v-else class="btn btn-primary" :disabled="busy" @click="edit()">添加订阅</button>
+      </div>
+    </div>
+    <div v-if="state.ports" class="relay-core-info mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs" aria-live="polite">
+      <span v-if="state.lastRestart">{{ state.lastRestart }}</span>
+      <span v-if="state.sharedHostMax > 1">{{ state.sharedHostMax }} 个节点共用同一上游主机，切换端口可能仍受同一故障影响。</span>
+      <strong v-if="state.warning" class="text-red-500">{{ state.warning }}</strong>
     </div>
     <div v-for="feed in state.feeds" :key="feed.id"
       class="mt-3 flex flex-wrap items-center gap-3 border-t border-gray-200 pt-3 text-sm dark:border-gray-700">
@@ -79,12 +94,13 @@
   </section>
 </template>
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { isDesktop } from '@/desktop'
 import RelayControl from '@/components/common/RelayControl.vue'
 import { apiClient } from '@/api/client'
 type Feed = { nodes: {name: string; port: number}[]; id: number; name: string; count: number; auto: boolean; updated: string; error: string }
-type Status = { running: boolean; status: string; feeds: Feed[]; error?: string }
+type Status = { running: boolean; status: string; feeds: Feed[]; error?: string
+  ports: number; lastRestart?: string; warning?: string; sharedHostMax: number }
 const emit = defineEmits<{ changed: [] }>()
 const state = ref<Status>()
 const source = ref('')
@@ -123,13 +139,33 @@ function expand(target?: number) {
   error.value = ''
 }
 const busy = ref(false)
+const restarting = ref(false)
 const open = ref(false)
 const error = ref('')
 const path = '/admin/proxies/mihomo'
 // 服务端只返回各订阅的摘要，不在浏览器中回显含密钥的地址。
-onMounted(async () => {
-  try { state.value = (await apiClient.get<Status>(path)).data } catch { /* 非桌面版本没有内核 */ }
+let revision = 0
+let reading = false
+let timer: ReturnType<typeof setInterval> | undefined
+async function readHealth() {
+  if (busy.value || reading) return
+  const ticket = revision
+  reading = true
+  try {
+    const next = (await apiClient.get<Status>(path)).data
+    if (revision !== ticket) return
+    // 保留筛选、勾选和输入草稿，只移除后台更新后已经不存在的节点。
+    state.value = next
+    const available = new Set(nodes.value.map(node => node.name))
+    for (const item of selected.value) if (!available.has(item)) selected.value.delete(item)
+  } catch { /* 非桌面版本没有内核，短暂失联保留原有表单 */ }
+  finally { reading = false }
+}
+onMounted(() => {
+  void readHealth()
+  if (isDesktop) timer = setInterval(() => { if (!document.hidden) void readHealth() }, 10000)
 })
+onUnmounted(() => { revision++; clearInterval(timer) })
 function close() {
   open.value = false
   source.value = ''
@@ -149,7 +185,9 @@ function remove(feed: Feed) {
 async function sync(action: string, target?: number, batch?: string[]) {
   if (busy.value) return
   notice.value = ''
+  revision++
   busy.value = true
+  restarting.value = action === 'restart'
   error.value = ''
   const value = source.value.trim()
   try {
@@ -170,13 +208,13 @@ async function sync(action: string, target?: number, batch?: string[]) {
         if (retained.length) notice.value += `，以下节点仍有引用，请先解绑：${retained.join('、')}`
       } else if (action === 'add') {
         expand(state.value.feeds.at(-1)?.id)
-      } else if (target === expanded.value) {
+      } else if (action !== 'restart' && target === expanded.value) {
         expand(action === 'delete' ? undefined : target)
       }
       if (action === 'add' || action === 'replace') close()
       emit('changed')
     }
-  } catch { error.value = '同步请求失败，请检查服务运行状态。' }
-  finally { busy.value = false }
+  } catch { error.value = restarting.value ? '重启请求失败，请检查内核运行状态。' : '同步请求失败，请检查服务运行状态。' }
+  finally { busy.value = false; restarting.value = false }
 }
 </script>
