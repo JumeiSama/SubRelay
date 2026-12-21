@@ -226,6 +226,7 @@
               <template v-if="isColumnVisible('usage')">
                 {{ t('admin.accounts.poolUsage') }}
                 <HelpTooltip :content="t('admin.accounts.usageWindowsHint')" width-class="w-72" />
+                <span class="ml-auto">{{ t('admin.accounts.poolResetIn') }}</span>
               </template>
             </span>
             <span class="text-center">{{ isColumnVisible('schedulable') ? t('admin.accounts.columns.schedulable') : '' }}</span>

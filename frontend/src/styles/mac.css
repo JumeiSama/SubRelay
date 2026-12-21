@@ -330,7 +330,7 @@ html.subrelay body button.select-trigger-error { border-color: var(--danger) }
 .subrelay .window-track > div { height: 7px; flex: 1 1 52px; background: var(--track) }
 .subrelay .window-track > span { font-size: .75rem; line-height: 17px; white-space: nowrap }
 .subrelay .window-track > span.text-right { width: auto; min-width: 40px }
-.subrelay .window-track > span.text-right + span { min-width: 54px }
+.subrelay .window-track > .window-reset { min-width: 54px; font-variant-numeric: tabular-nums }
 .subrelay .window-track > .text-red-600 { color: var(--danger) }
 .subrelay .workspace [data-field=usage] button:not(:disabled) { color: var(--accent) }
 .subrelay .window-stats > div { display: flex; flex-wrap: wrap; gap: 2px 9px; font-size: .6875rem; color: var(--secondary) }
@@ -423,8 +423,18 @@ html.subrelay body button.select-trigger-error { border-color: var(--danger) }
 .subrelay [data-layout=accounts] [data-field=status] .flex-col:has(> .badge) {
   flex-flow: row wrap; gap: 3px 9px; justify-content: start;
 }
-/* 仅收起明细样式。采集组件及其查询状态保持挂载，开合时不新增上游请求。 */
-.subrelay [data-layout=accounts] .record-main[data-expanded=false] :is(.window-stats,.usage-extra,.capacity-extra,.rate-code,.window-track > span.text-right + span) { display: none }
+/* 收起请求、费用等明细，保留每个窗口原有的倒计时，避免重复计时或重新请求用量。 */
+.subrelay [data-layout=accounts] .record-main[data-expanded=false] :is(.window-stats,.usage-extra,.capacity-extra,.rate-code) { display: none }
+/* 先缩短进度条，让窄列也能并排显示百分比和倒计时。较长的状态文字仍可整段换行。 */
+.subrelay [data-layout=accounts] [data-expanded=false] .window-track { gap: 2px 6px }
+.subrelay [data-layout=accounts] [data-expanded=false] .window-track > div { flex-basis: 26px }
+.subrelay [data-layout=accounts] [data-expanded=false] .window-track > span.text-right { min-width: 34px }
+/* 未提供重置时间时保留列宽，避免把百分比排到倒计时表头下。 */
+.subrelay [data-layout=accounts] [data-expanded=false] .window-track:not(:has(.window-reset))::after {
+  content: '—'; flex: 0 0 54px; color: var(--secondary); font-size: .75rem;
+}
+.subrelay [data-layout=accounts] [data-expanded=false] .window-track > .window-reset,
+.subrelay [data-layout=accounts] [data-expanded=false] .window-track::after { margin-left: auto; text-align: right }
 .subrelay [data-layout=accounts] .window-track > span:first-child { background: none; padding-inline: 0; color: var(--secondary); text-align: left; min-width: 21px }
 .subrelay [data-layout=accounts] .window-track > div { height: 6px }
 .subrelay [data-layout=accounts] .window-track > div > .bg-green-500 { background: #5376ed }

@@ -90,6 +90,29 @@ describe('UsageProgressBar', () => {
     expect(wrapper.text()).not.toContain('usage.resetNow')
   })
 
+  it('各用量窗口按自己的重置时间更新，撤回时间后不残留旧倒计时', async () => {
+    const hourly = mount(UsageProgressBar, {
+      props: { label: '5h', utilization: 90, resetsAt: '2026-03-17T00:01:00Z', color: 'indigo' }
+    })
+    const weekly = mount(UsageProgressBar, {
+      props: { label: '7d', utilization: 25, resetsAt: '2026-03-19T00:00:00Z', color: 'emerald' }
+    })
+    try {
+      expect(hourly.get('.window-reset').text()).toBe('1m')
+      expect(weekly.get('.window-reset').text()).toBe('2d 0h')
+
+      // 同时跨过两个窗口的显示边界，确保到期的窗口不影响其他窗口的倒计时。
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(hourly.get('.window-reset').text()).toBe('usage.resetPending')
+      expect(weekly.get('.window-reset').text()).toBe('1d 23h')
+      await weekly.setProps({ resetsAt: null })
+      expect(weekly.find('.window-reset').exists()).toBe(false)
+    } finally {
+      hourly.unmount()
+      weekly.unmount()
+    }
+  })
+
   it('refreshes an active window countdown when a background tab becomes visible', async () => {
     const wrapper = mount(UsageProgressBar, {
       props: {

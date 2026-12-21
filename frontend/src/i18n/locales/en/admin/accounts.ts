@@ -8,6 +8,7 @@ export default {
       expandPage: 'Expand page',
       collapsePage: 'Collapse page',
       poolUsage: 'Usage',
+      poolResetIn: 'Resets in',
       firstAccount: 'Add your first account',
       firstAccountHint: 'Choose a provider and a group, then create an API key for apps in that group.',
       noMatch: 'No matching accounts',

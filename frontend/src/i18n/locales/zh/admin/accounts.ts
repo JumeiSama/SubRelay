@@ -8,6 +8,7 @@ export default {
       expandPage: '展开本页',
       collapsePage: '收起本页',
       poolUsage: '用量',
+      poolResetIn: '重置倒计时',
       firstAccount: '添加第一个账号',
       firstAccountHint: '选择模型平台并绑定分组，然后为同组应用创建 API 密钥。',
       noMatch: '没有匹配的账号',
