@@ -21,14 +21,14 @@
   "description": "在 Apple 芯片 Mac 上管理 GPT、Claude 和 Gemini 账号与 API 密钥，查看 Token 用量。可按需向同一局域网的设备共享 API。内置 Mihomo，支持 Clash YAML 订阅和固定代理出口，无需 Docker。",
   "operatingSystem": "macOS 13+ (Apple Silicon)",
   "applicationCategory": "DeveloperApplication",
-  "softwareVersion": "0.3.6",
-  "downloadUrl": "https://github.com/JumeiSama/SubRelay/releases/download/subrelay-mac-0.3.6/SubRelay-0.3.6-macOS-arm64.dmg",
+  "softwareVersion": "0.3.7",
+  "downloadUrl": "https://github.com/JumeiSama/SubRelay/releases/download/subrelay-mac-0.3.7/SubRelay-0.3.7-macOS-arm64.dmg",
   "sameAs": "https://github.com/JumeiSama/SubRelay"
 }
 </script>
 <meta property="og:image" content="https://subrelay.luxsylva.tech/console-light.png">
 <link rel="icon" href="subrelay.svg">
-<link rel="stylesheet" href="site.css?v=0.3.6">
+<link rel="stylesheet" href="site.css?v=0.3.7">
 <script type="module" src="site.js"></script>
 </head>
 <body>
@@ -42,11 +42,11 @@
 </header>
 <main class="wrap hero">
   <div class="copy">
-    <a class="version" href="https://github.com/JumeiSama/SubRelay/releases/tag/subrelay-mac-0.3.6"><i></i>SubRelay 0.3.6 <span>查看更新</span> ↗</a>
+    <a class="version" href="https://github.com/JumeiSama/SubRelay/releases/tag/subrelay-mac-0.3.7"><i></i>SubRelay 0.3.7 <span>查看更新</span> ↗</a>
     <h1>一个本地网关，<br><em>连接多个模型。</em></h1>
     <p>在 Mac 上管理 GPT、Claude 和 Gemini 账号。为每个应用分配独立密钥，也可以让局域网里的手机和电脑共用网关。</p>
     <div class="actions">
-      <span id="download"><a class="static-link" href="https://github.com/JumeiSama/SubRelay/releases/download/subrelay-mac-0.3.6/SubRelay-0.3.6-macOS-arm64.dmg">下载 Mac 版 ↓</a></span>
+      <span id="download"><a class="static-link" href="https://github.com/JumeiSama/SubRelay/releases/download/subrelay-mac-0.3.7/SubRelay-0.3.7-macOS-arm64.dmg">下载 Mac 版 ↓</a></span>
       <a href="#start">如何接入 <span aria-hidden="true">→</span></a>
     </div>
     <small>Apple 芯片 · macOS 13 及以上 · 无需 Docker</small>
@@ -70,7 +70,7 @@
 
 <section id="desktop" class="wrap section">
   <div class="line title">
-    <div><span class="eyebrow">Mac 控制台 · 0.3.6</span><h2>查看账号用量和重置倒计时</h2></div>
+    <div><span class="eyebrow">Mac 控制台 · 0.3.7</span><h2>查看账号用量和重置倒计时</h2></div>
     <span id="mode"></span>
   </div>
   <figure>
@@ -111,7 +111,7 @@
     <h2 id="lan-title">从手机或另一台电脑接入</h2>
     <p>Mac 窗口右上角直接显示局域网 IP。点击「局域网」可选择网卡、复制 IP。打开「允许局域网连接」后，点击「共享中」可复制完整 API 地址。将地址和 API 密钥填入同一子网的设备。</p>
     <p>共享默认关闭，退出应用后自动停止。管理控制台仅限本机访问。HTTP 会明文传输密钥和请求内容，请只在可信网络中开启。</p>
-    <a class="text-link" href="https://github.com/JumeiSama/SubRelay/blob/subrelay-mac-0.3.6/desktop/mac/README.md#局域网访问">查看连接与排查说明 ↗</a>
+    <a class="text-link" href="https://github.com/JumeiSama/SubRelay/blob/subrelay-mac-0.3.7/desktop/mac/README.md#局域网访问">查看连接与排查说明 ↗</a>
   </div>
   <figure>
     <a href="lan.png"><img src="lan.png" width="449" height="370" loading="lazy" alt="SubRelay 局域网访问弹窗，分别复制局域网 IP 和完整 API 地址"></a>
@@ -126,11 +126,11 @@
     <article><h3>绑定账号</h3><p>在账号设置选择 M · 开头的代理并保存。批量停用会跳过仍被账号或备用代理引用的节点。</p></article>
   </div>
   <div class="end line">
-    <div><h3>SubRelay 0.3.6 · Apple Silicon</h3>
+    <div><h3>SubRelay 0.3.7 · Apple Silicon</h3>
       <p>首次安装后，点「SubRelay」菜单中的「检查更新…」即可获取新版本。需自备上游账号或密钥。应用为临时签名，未经 Apple 公证。</p>
-      <a class="text-link" href="https://github.com/JumeiSama/SubRelay/releases/download/subrelay-mac-0.3.6/SubRelay-0.3.6-macOS-arm64.dmg.sha256">SHA-256 校验文件 ↓</a> · <a class="text-link" href="https://github.com/JumeiSama/SubRelay/releases">版本记录 ↗</a>
+      <a class="text-link" href="https://github.com/JumeiSama/SubRelay/releases/download/subrelay-mac-0.3.7/SubRelay-0.3.7-macOS-arm64.dmg.sha256">SHA-256 校验文件 ↓</a> · <a class="text-link" href="https://github.com/JumeiSama/SubRelay/releases">版本记录 ↗</a>
     </div>
-    <span id="again"><a href="https://github.com/JumeiSama/SubRelay/releases/download/subrelay-mac-0.3.6/SubRelay-0.3.6-macOS-arm64.dmg" class="static-link">下载 Mac 版 ↓</a></span>
+    <span id="again"><a href="https://github.com/JumeiSama/SubRelay/releases/download/subrelay-mac-0.3.7/SubRelay-0.3.7-macOS-arm64.dmg" class="static-link">下载 Mac 版 ↓</a></span>
   </div>
 </section>
 <footer class="wrap line"><span>SubRelay · 基于 Sub2API</span><a href="https://github.com/JumeiSama/SubRelay/issues">反馈问题 ↗</a></footer>

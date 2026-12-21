@@ -352,6 +352,42 @@ html.subrelay body button.select-trigger-error { border-color: var(--danger) }
 @container records (max-width: 570px) {
   .subrelay .mac-records .mac-record .record-main { display: flex; flex-direction: column; align-items: stretch }
 }
+/* 密钥页按按钮实际宽度保留整组操作，避免语言、启用状态或 CCS 可见性
+   改变时将最后一个按钮单独挤到下一行。名称和分组分享剩下的空间。 */
+.subrelay [data-layout=keys] .record-main {
+  grid-template-columns: minmax(150px,1fr) minmax(0,1.2fr) minmax(172px,.8fr) max-content;
+  align-items: center;
+}
+.subrelay [data-layout=keys] [data-field=actions] .record-value > div {
+  justify-content: flex-end;
+  gap: 6px;
+}
+.subrelay [data-layout=keys] [data-field=actions] button {
+  flex-direction: column;
+  white-space: nowrap;
+  padding-inline: 6px;
+}
+/* 抵消分组按钮两侧的负外边距。只压缩徽章内的文字，始终保留图标和下拉箭头。
+   悬停可读完整组名，其他页面仍沿用通用列表的多行显示。 */
+.subrelay [data-layout=keys] [data-field=group] button { max-width: calc(100% + 1rem) }
+.subrelay [data-layout=keys] [data-field=group] .inline-flex { min-width: 0 }
+.subrelay [data-layout=keys] [data-field=group] svg { flex-shrink: 0 }
+.subrelay [data-layout=keys] [data-field=group] .truncate { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+/* 弹层传送到 body，搜索框固定在顶部，候选项允许组名换行以区分同前缀的分组。 */
+.subrelay .key-group-menu { display: flex; flex-direction: column }
+.subrelay .key-group-menu > :first-child { flex-shrink: 0 }
+.subrelay .key-group-menu .groupOptionItemBadge { max-width: 100%; text-align: left }
+.subrelay .key-group-menu .groupOptionItemBadge svg { flex-shrink: 0 }
+.subrelay .key-group-menu .groupOptionItemBadge .truncate { white-space: normal; overflow-wrap: anywhere }
+@container records (max-width: 860px) {
+  /* 依据列表宽度而非窗口宽度切换，侧栏展开和折叠时也能得到相同的排版。 */
+  .subrelay [data-layout=keys] .record-main {
+    grid-template-columns: minmax(0,1fr) minmax(0,1.2fr) minmax(172px,.8fr);
+    row-gap: 6px;
+  }
+  .subrelay [data-layout=keys] .zone-3 { grid-column: 1 / -1 }
+  .subrelay [data-layout=keys] [data-field=actions] button { flex-direction: row }
+}
 /* 账号池表头和虚拟行共享一套网格，滚动条出现时仍能对齐。窄窗口先收起装饰图标，
    保留状态、并发、两条额度和开关，避免必须展开才能确认负载。 */
 .subrelay [data-layout=accounts] {
@@ -498,8 +534,12 @@ html.subrelay body button.select-trigger-error { border-color: var(--danger) }
 .subrelay .workspace .key-list {
   display: grid;
   grid-template-columns: minmax(0,1fr) auto;
-  grid-template-rows: auto minmax(230px,1fr) auto;
+  /* 少量密钥时让分页紧跟列表。记录增多后由列表自身滚动，工具栏和分页始终可见。 */
+  grid-template-rows: auto minmax(140px,max-content) auto;
+  align-content: start;
 }
+.subrelay .workspace .key-list .layout-section-scrollable { min-height: 0 }
+.subrelay .key-list .mac-records[data-layout=keys] { flex-basis: auto }
 .subrelay .key-list > :first-child { grid-area: 1/2 }
 .subrelay .key-list > :nth-child(2) { grid-area: 1/1 }
 .subrelay .key-list > :nth-child(n+3) { grid-column: 1/-1 }

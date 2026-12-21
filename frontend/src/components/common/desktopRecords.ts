@@ -13,7 +13,7 @@ const layouts = {
   ],
   groups: [['name', 'id'], ['platform'], ['account_count', 'status'], ['actions']],
   proxies: [['name', 'address', 'protocol'], ['location', 'latency'], ['status', 'account_count'], ['actions']],
-  keys: [['name', 'key', 'id'], ['group', 'current_concurrency'], ['status', 'last_used_at'], ['actions']],
+  keys: [['name', 'key', 'id'], ['group', 'last_used_at'], ['status', 'current_concurrency'], ['actions']],
   usage: [['model', 'reasoning_effort'], ['api_key', 'group'], ['tokens', 'stream'], ['created_at', 'latency']],
   errors: [['model', 'key_name'], ['status', 'category'], ['message'], ['created_at']]
 }

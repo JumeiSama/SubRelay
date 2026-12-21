@@ -162,7 +162,8 @@
                 :ref="(el) => setGroupButtonRef(row.id, el)"
                 @click="openGroupSelector(row)"
                 class="-mx-2 -my-1 flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1 transition-all duration-200 hover:bg-gray-100 dark:hover:bg-dark-700"
-                :title="t('keys.clickToChangeGroup')"
+                :title="isDesktop && row.group ? groupLabel(row.group) + ' · ' + t('keys.clickToChangeGroup') : t('keys.clickToChangeGroup')"
+                :aria-expanded="groupSelectorKeyId === row.id"
               >
                 <GroupBadge
                   v-if="row.group"
@@ -176,10 +177,11 @@
                   :peak-end="row.group.peak_end"
                   :peak-rate-multiplier="row.group.peak_rate_multiplier"
                 />
-                <span v-else class="text-sm text-gray-400 dark:text-dark-500">{{
+                <span v-else-if="!isDesktop" class="text-sm text-gray-400 dark:text-dark-500">{{
                   t('keys.noGroup')
                 }}</span>
-                <span class="text-xs text-gray-500 dark:text-gray-400">{{ t('keys.selectGroup') }}</span>
+                <!-- Mac 上整枚徽章都可点击，已有分组时仅保留名称和箭头，给长组名留出空间。 -->
+                <span v-if="!isDesktop || !row.group" class="text-xs text-gray-500 dark:text-gray-400">{{ t('keys.selectGroup') }}</span>
                 <svg
                   class="h-3.5 w-3.5 text-gray-400 opacity-60 transition-opacity group-hover/dropdown:opacity-100"
                   fill="none"
@@ -1086,9 +1088,11 @@
       <div
         v-if="groupSelectorKeyId !== null && dropdownPosition"
         ref="dropdownRef"
-        class="animate-in fade-in slide-in-from-top-2 fixed z-[100000020] w-max max-w-[calc(100vw-16px)] overflow-hidden rounded-xl bg-white shadow-lg ring-1 ring-black/5 duration-200 sm:min-w-[380px] dark:bg-dark-800 dark:ring-white/10"
+        class="key-group-menu animate-in fade-in slide-in-from-top-2 fixed z-[100000020] w-max max-w-[calc(100vw-16px)] overflow-hidden rounded-xl bg-white shadow-lg ring-1 ring-black/5 duration-200 sm:min-w-[380px] dark:bg-dark-800 dark:ring-white/10"
         style="pointer-events: auto !important;"
         :style="{
+          width: dropdownPosition.width,
+          maxHeight: dropdownPosition.maxHeight,
           top: dropdownPosition.top !== undefined ? dropdownPosition.top + 'px' : undefined,
           bottom: dropdownPosition.bottom !== undefined ? dropdownPosition.bottom + 'px' : undefined,
           left: dropdownPosition.left + 'px'
@@ -1397,7 +1401,7 @@ const groupSelectorKeyId = ref<number | null>(null)
 const publicSettings = ref<PublicSettings | null>(null)
 const dropdownRef = ref<HTMLElement | null>(null)
 const columnDropdownRef = ref<HTMLElement | null>(null)
-const dropdownPosition = ref<{ top?: number; bottom?: number; left: number } | null>(null)
+const dropdownPosition = ref<{ top?: number; bottom?: number; left: number; width?: string; maxHeight?: string } | null>(null)
 const groupButtonRefs = ref<Map<number, HTMLElement>>(new Map())
 let abortController: AbortController | null = null
 
@@ -1743,18 +1747,14 @@ const openGroupSelector = (key: ApiKey) => {
       // 夹取 left，避免窄屏下浮层超出视口右缘
       const left = Math.max(8, Math.min(rect.left, window.innerWidth - dropdownEstWidth - 8))
 
-      if (spaceBelow < dropdownEstHeight && spaceAbove > spaceBelow) {
-        // Not enough space below, pop upward
-        dropdownPosition.value = {
-          bottom: window.innerHeight - rect.top + 4,
-          left
-        }
-      } else {
-        // Default: pop downward
-        dropdownPosition.value = {
-          top: rect.bottom + 4,
-          left
-        }
+      const above = spaceBelow < dropdownEstHeight && spaceAbove > spaceBelow
+      // Mac 下弹层实际宽度须与定位时使用的宽度一致，避免长组名把菜单撑出窗口。
+      // 预留 4px 按钮间隔与 8px 窗口边距，空间不足时只滚动候选分组。
+      dropdownPosition.value = {
+        left,
+        ...(above ? { bottom: window.innerHeight - rect.top + 4 } : { top: rect.bottom + 4 }),
+        width: isDesktop ? `${dropdownEstWidth}px` : undefined,
+        maxHeight: isDesktop ? `${(above ? spaceAbove : spaceBelow) - 12}px` : undefined
       }
     }
     groupSelectorKeyId.value = key.id
