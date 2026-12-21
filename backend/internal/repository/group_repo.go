@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"sort"
 	"strings"
 
@@ -490,10 +491,11 @@ func (r *groupRepository) listWithFiltersQuery(ctx context.Context, q *dbent.Gro
 		q = q.Where(group.StatusEQ(status))
 	}
 	if search != "" {
-		q = q.Where(group.Or(
-			group.NameContainsFold(search),
-			group.DescriptionContainsFold(search),
-		))
+		match := group.Or(group.NameContainsFold(search), group.DescriptionContainsFold(search))
+		if os.Getenv("SUBRELAY_DESKTOP") == "1" {
+			match = desktopGroupSearch(match, search)
+		}
+		q = q.Where(match)
 	}
 	if isExclusive != nil {
 		q = q.Where(group.IsExclusiveEQ(*isExclusive))

@@ -5,7 +5,7 @@
       <GroupBadge
         v-for="group in displayGroups"
         :key="group.id"
-        :name="group.name"
+        :name="groupLabel(group)"
         :platform="group.platform"
         :subscription-type="group.subscription_type"
         :rate-multiplier="group.rate_multiplier"
@@ -57,7 +57,7 @@
             <GroupBadge
               v-for="group in groups"
               :key="group.id"
-              :name="group.name"
+              :name="groupLabel(group)"
               :platform="group.platform"
               :subscription-type="group.subscription_type"
               :rate-multiplier="group.rate_multiplier"
@@ -81,6 +81,7 @@
 </template>
 
 <script setup lang="ts">
+import { groupLabel } from '@/utils/desktopLabels'
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import GroupBadge from '@/components/common/GroupBadge.vue'

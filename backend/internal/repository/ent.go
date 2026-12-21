@@ -173,7 +173,11 @@ func ensureSimpleModeStartup(ctx context.Context, client *ent.Client, cfg *confi
 		return nil
 	}
 	if cfg.SimpleMode.AutoCreateDefaultGroups {
-		if err := ensureSimpleModeDefaultGroups(ctx, client); err != nil {
+		seed := ensureSimpleModeDefaultGroups
+		if cfg.LocalDesktop {
+			seed = ensureDesktopDefaultGroups
+		}
+		if err := seed(ctx, client); err != nil {
 			return err
 		}
 	}

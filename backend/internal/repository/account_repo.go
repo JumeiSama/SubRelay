@@ -15,6 +15,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -43,8 +44,10 @@ import (
 //   - sql: 原生 SQL 执行器，用于复杂查询和批量操作
 //   - schedulerCache: 调度器缓存，用于在账号状态变更时同步快照
 type accountRepository struct {
-	client *dbent.Client // Ent ORM 客户端
-	sql    sqlExecutor   // 原生 SQL 执行接口
+	// 桌面账号池在标题中显示邮箱，搜索和分页排序也必须使用同一标识。
+	desktop bool
+	client  *dbent.Client // Ent ORM 客户端
+	sql     sqlExecutor   // 原生 SQL 执行接口
 	// schedulerCache 用于在账号状态变更时主动同步快照到缓存，
 	// 确保粘性会话能及时感知账号不可用状态。
 	// Used to proactively sync account snapshot to cache when status changes,
@@ -123,7 +126,8 @@ func NewAdminAccountRepository(client *dbent.Client, sqlDB *sql.DB, schedulerCac
 // newAccountRepositoryWithSQL 是内部构造函数，支持依赖注入 SQL 执行器。
 // 这种设计便于单元测试时注入 mock 对象。
 func newAccountRepositoryWithSQL(client *dbent.Client, sqlq sqlExecutor, schedulerCache service.SchedulerCache) *accountRepository {
-	return &accountRepository{client: client, sql: sqlq, schedulerCache: schedulerCache}
+	return &accountRepository{client: client, sql: sqlq, schedulerCache: schedulerCache,
+		desktop: os.Getenv("SUBRELAY_DESKTOP") == "1"}
 }
 
 func (r *accountRepository) Create(ctx context.Context, account *service.Account) error {
@@ -1100,7 +1104,17 @@ func (r *accountRepository) accountListFilteredQuery(platform, accountType, stat
 		}
 	}
 	if search != "" {
-		q = q.Where(dbaccount.NameContainsFold(search))
+		match := dbaccount.NameContainsFold(search)
+		if r.desktop {
+			// 仅查询界面已经展示的邮箱字段，保留原别名检索。使用参数绑定
+			// 和 strpos，邮箱中的下划线或百分号不会被解释为通配符。
+			match = dbaccount.Or(match, func(s *entsql.Selector) {
+				s.Where(entsql.P(func(b *entsql.Builder) {
+					b.WriteString("strpos(lower(" + desktopAccountTitle(s) + "), lower(").Arg(search).WriteString(")) > 0")
+				}))
+			})
+		}
+		q = q.Where(match)
 	}
 	if groupID == service.AccountListGroupUngrouped {
 		q = q.Where(dbaccount.Not(dbaccount.HasAccountGroups()))
@@ -1139,7 +1153,18 @@ func (r *accountRepository) ListWithFilters(ctx context.Context, params paginati
 	accountsQuery := q.
 		Offset(params.Offset()).
 		Limit(params.Limit())
-	for _, order := range accountListOrder(params) {
+	orders := accountListOrder(params)
+	if r.desktop && (params.SortBy == "" || params.SortBy == "name") {
+		orders = []func(*entsql.Selector){func(s *entsql.Selector) {
+			direction := " ASC"
+			if params.NormalizedSortOrder(pagination.SortOrderAsc) == pagination.SortOrderDesc {
+				direction = " DESC"
+			}
+			s.OrderExpr(entsql.Expr("lower(" + desktopAccountTitle(s) + ")" + direction))
+			s.OrderBy(entsql.Asc(s.C(dbaccount.FieldID)))
+		}}
+	}
+	for _, order := range orders {
 		accountsQuery = accountsQuery.Order(order)
 	}
 
@@ -1196,6 +1221,15 @@ func (r *accountRepository) ListOpsAccountsForStats(ctx context.Context, platfor
 		return nil, err
 	}
 	return r.accountsToService(ctx, accounts)
+}
+
+// 与前端 accountDisplayEmail 的来源顺序一致。影子账号只在自身没有邮箱时
+// 查询母账号，按主键取值，保持分页查询的行数和账号去重逻辑不变。
+func desktopAccountTitle(s *entsql.Selector) string {
+	extra, credentials := s.C(dbaccount.FieldExtra), s.C(dbaccount.FieldCredentials)
+	return "COALESCE(NULLIF(trim(" + extra + "->>'email_address'),''), NULLIF(trim(" + extra + "->>'email'),''), " +
+		"NULLIF(trim(" + credentials + "->>'email'),''), (SELECT NULLIF(trim(p.credentials->>'email'),'') FROM accounts p " +
+		"WHERE p.id=" + s.C(dbaccount.FieldParentAccountID) + " AND p.deleted_at IS NULL), " + s.C(dbaccount.FieldName) + ")"
 }
 
 func accountListOrder(params pagination.PaginationParams) []func(*entsql.Selector) {

@@ -126,9 +126,9 @@
           default-sort-order="asc"
           @sort="handleSort"
         >
-          <template #cell-name="{ value }">
+          <template #cell-name="{ row }">
             <span class="font-medium text-gray-900 dark:text-white">{{
-              value
+              groupLabel(row)
             }}</span>
           </template>
 
@@ -3727,7 +3727,7 @@
             </div>
             <div class="flex-1">
               <div class="font-medium text-gray-900 dark:text-white">
-                {{ group.name }}
+                {{ groupLabel(group) }}
               </div>
               <div class="text-xs text-gray-500 dark:text-gray-400">
                 <span
@@ -4194,6 +4194,7 @@
 </template>
 
 <script setup lang="ts">
+import { groupLabel, groupDescription } from '@/utils/desktopLabels'
 import RelayControl from '@/components/common/RelayControl.vue'
 import { isDesktop } from '@/desktop'
 import { ref, reactive, computed, onMounted, onUnmounted, watch } from "vue";
@@ -4618,7 +4619,7 @@ const fallbackGroupOptions = computed(() => {
       g.status === "active",
   );
   eligibleGroups.forEach((g) => {
-    options.push({ value: g.id, label: g.name });
+    options.push({ value: g.id, label: groupLabel(g) });
   });
   return options;
 });
@@ -4637,7 +4638,7 @@ const fallbackGroupOptionsForEdit = computed(() => {
       g.id !== currentId,
   );
   eligibleGroups.forEach((g) => {
-    options.push({ value: g.id, label: g.name });
+    options.push({ value: g.id, label: groupLabel(g) });
   });
   return options;
 });
@@ -4655,7 +4656,7 @@ const invalidRequestFallbackOptions = computed(() => {
       g.fallback_group_id_on_invalid_request === null,
   );
   eligibleGroups.forEach((g) => {
-    options.push({ value: g.id, label: g.name });
+    options.push({ value: g.id, label: groupLabel(g) });
   });
   return options;
 });
@@ -4675,7 +4676,7 @@ const invalidRequestFallbackOptionsForEdit = computed(() => {
       g.id !== currentId,
   );
   eligibleGroups.forEach((g) => {
-    options.push({ value: g.id, label: g.name });
+    options.push({ value: g.id, label: groupLabel(g) });
   });
   return options;
 });
@@ -4686,7 +4687,7 @@ const canCopyAccountsFromGroup = (targetPlatform: GroupPlatform, sourcePlatform:
 const copyAccountsGroupLabel = (g: AdminGroup) => {
   const count = g.account_count || 0;
   const platform = t("admin.groups.platforms." + g.platform, platformLabel(g.platform));
-  return `${g.name} - ${platform} (${t("admin.groups.accountsCount", { count })})`;
+  return `${groupLabel(g)} - ${platform} (${t("admin.groups.accountsCount", { count })})`;
 };
 
 // 复制账号的源分组选项（创建时）- 相同平台；composite 分组可汇总各平台账号
@@ -4775,6 +4776,9 @@ const showSortModal = ref(false);
 const submitting = ref(false);
 const sortSubmitting = ref(false);
 const editingGroup = ref<AdminGroup | null>(null);
+// 记下打开编辑器时看到的译文。只改描述时，不把译文覆盖到内部默认名称。
+let originalLabel = "";
+let originalDescription = "";
 const deletingGroup = ref<AdminGroup | null>(null);
 const duplicatingGroupIds = reactive(new Set<number>());
 const showRateMultipliersModal = ref(false);
@@ -5505,10 +5509,10 @@ const deleteConfirmMessage = computed(() => {
   }
   if (deletingGroup.value.subscription_type === "subscription") {
     return t("admin.groups.deleteConfirmSubscription", {
-      name: deletingGroup.value.name,
+      name: groupLabel(deletingGroup.value),
     });
   }
-  return t("admin.groups.deleteConfirm", { name: deletingGroup.value.name });
+  return t("admin.groups.deleteConfirm", { name: groupLabel(deletingGroup.value) });
 });
 
 const loadLiveCapability = async () => {
@@ -6012,8 +6016,10 @@ const handleCreateGroup = async () => {
 
 const handleEdit = async (group: AdminGroup) => {
   editingGroup.value = group;
-  editForm.name = group.name;
-  editForm.description = group.description || "";
+  originalLabel = groupLabel(group);
+  originalDescription = groupDescription(group) || "";
+  editForm.name = originalLabel;
+  editForm.description = originalDescription;
   editForm.i18n = Object.fromEntries(
     Object.entries(group.i18n ?? {}).map(([locale, text]) => [
       locale,
@@ -6352,8 +6358,9 @@ const handleUpdateGroup = async () => {
     );
     const requestData = authStore.isSimpleMode
       ? {
-          name: editForm.name,
-          description: editForm.description,
+          name: editForm.name === originalLabel ? editingGroup.value.name : editForm.name,
+          description: editForm.description === originalDescription
+            ? editingGroup.value.description || "" : editForm.description,
           i18n: editForm.i18n,
         }
       : payload;

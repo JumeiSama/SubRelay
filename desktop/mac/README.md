@@ -1,4 +1,4 @@
-# SubRelay 0.3.5 · Apple Silicon
+# SubRelay 0.3.6 · Apple Silicon
 
 将 SubRelay.app 拖入 Applications，打开后直接进入账号池。控制台只接受本次启动的应用会话，无需邮箱或密码。菜单栏只显示图标，点击即可打开控制台、检查更新或退出。数据目录可从窗口顶部的 SubRelay 菜单打开。
 
@@ -27,7 +27,11 @@
 
 ## 账号池与本地密钥
 
-- 首次使用请自行阅读并确认上游项目的合规声明。打开「账号池」，添加自己有权使用的账号，选择与平台对应的分组。需要区分不同用途时，在「分组管理」创建独立分组。
+- 账号池优先显示邮箱，未提供邮箱的账号使用原名。悬停在邮箱上可查看别名，搜索时可输入邮箱或别名。显示方式不会覆盖编辑和导出时使用的账号名称。
+- 全新安装时，Claude、OpenAI、Gemini、Antigravity 和 Grok 各有一个默认分组。分组名跟随界面语言，自建组保留原名。重命名后重启不会补建同平台的预置组。
+- 从旧版升级时，只清理没有被修改或引用的重复预置组。两个组都已绑定账号或密钥时，两者都会保留，避免跨组调度。
+
+- 首次打开直接进入账号池。可在此查阅[上游合规声明](../../docs/legal/admin-compliance.zh.md)。打开「账号池」，添加自己有权使用的账号，选择与平台对应的分组。需要区分不同用途时，在「分组管理」创建独立分组。
 - 在「API 密钥」选择同一分组。将密钥和窗口顶部复制的地址填入客户端。以 OpenAI 兼容请求为例，默认地址为 `http://127.0.0.1:8080/v1`。若客户端自行添加 `/v1`，只填写主机和端口。
 - 可以查看请求记录、Token 用量和耗时。桌面模式不扣站内余额，不提供多用户运营、注册、支付、套餐、兑换或推广。上游服务的费用、限额与使用条款仍然适用。
 - 升级保留原有数据归属、分组和用量。旧版普通用户的密钥、过期、已耗尽或仍设置金额限额的密钥会被拒绝。可另建本机 API 密钥，或在编辑中清除原有金额上限。应用不会自动放宽旧密钥的限制。
@@ -66,7 +70,7 @@
 (cd frontend && pnpm install --frozen-lockfile)
 npm --prefix glass ci
 bash desktop/mac/build.sh
-(cd work/release-17 && shasum -a 256 -c SubRelay-0.3.5-macOS-arm64.dmg.sha256)
+(cd work/release-18 && shasum -a 256 -c SubRelay-0.3.6-macOS-arm64.dmg.sha256)
 ```
 
 控制台与官网共用 [Liquid Glass 控件及构建脚本](../../glass/README.md)。生成桌面安装包时请运行完整的构建脚本，确保在 Go 嵌入资源前装入控件和样式。
@@ -75,6 +79,6 @@ bash desktop/mac/build.sh
 
 构建脚本会下载并校验 [Sparkle 2.11.0](https://github.com/sparkle-project/Sparkle/releases/tag/2.11.0)，也可以预先将官方 tar.xz 放在 `work/sparkle-2.11.0/` 下。普通构建只使用 `desktop/mac/sparkle.pub` 中的公钥。正式发布需要在 macOS 钥匙串中保留账户名为 `com.jumeisama.sub2api` 的 Sparkle 私钥。请加密备份私钥，切勿提交或上传。丢失密钥后，已安装的临时签名版本将无法信任新密钥签发的更新。
 
-1. 递增 `backend/cmd/server/VERSION` 与 `package.sh` 的构建号。运行完整构建，将本次更新说明写入纯文本文件，例如 `work/notes17.txt`。
-2. 在仓库根目录执行 `bash desktop/mac/appcast.sh work/release-17 work/notes17.txt`。按实际构建号替换路径。脚本会校验镜像、嵌入说明、签署清单和镜像并验证签名。重新打包或修改说明后需要重新生成清单。
-3. 创建标签为 `subrelay-mac-0.3.5`（替换为实际版本号）的 GitHub Release 草稿。同时上传 DMG、对应的 `.sha256` 和 `appcast.xml`。核对附件后再发布为 Latest，确保 [稳定版更新清单](https://github.com/JumeiSama/SubRelay/releases/latest/download/appcast.xml) 始终可用。发布后下载此清单与本地逐字节比对，并从应用内检查更新。可在没有签名私钥的 Mac 上执行 `bash desktop/mac/verify-update.sh work/release-17`，独立核对版本、下载地址及两份签名。
+1. 递增 `backend/cmd/server/VERSION` 与 `package.sh` 的构建号。运行完整构建，将本次更新说明写入纯文本文件，例如 `work/notes18.txt`。
+2. 在仓库根目录执行 `bash desktop/mac/appcast.sh work/release-18 work/notes18.txt`。按实际构建号替换路径。脚本会校验镜像、嵌入说明、签署清单和镜像并验证签名。重新打包或修改说明后需要重新生成清单。
+3. 创建标签为 `subrelay-mac-0.3.6`（替换为实际版本号）的 GitHub Release 草稿。同时上传 DMG、对应的 `.sha256` 和 `appcast.xml`。核对附件后再发布为 Latest，确保 [稳定版更新清单](https://github.com/JumeiSama/SubRelay/releases/latest/download/appcast.xml) 始终可用。发布后下载此清单与本地逐字节比对，并从应用内检查更新。可在没有签名私钥的 Mac 上执行 `bash desktop/mac/verify-update.sh work/release-18`，独立核对版本、下载地址及两份签名。

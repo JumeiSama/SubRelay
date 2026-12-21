@@ -2,13 +2,21 @@
 
 SubRelay 是基于 Sub2API 的 Mac 本地账号池。用独立窗口管理上游账号，把同一组账号接到一个本机 API 地址。内置 PostgreSQL、Redis 和 Mihomo，无需 Docker。
 
-**[下载 Mac ARM64 版](https://github.com/JumeiSama/SubRelay/releases/download/subrelay-mac-0.3.5/SubRelay-0.3.5-macOS-arm64.dmg)** · [项目官网](https://subrelay.luxsylva.tech/) · [安装与升级](desktop/mac/README.md) · [版本记录](https://github.com/JumeiSama/SubRelay/releases)
+**[下载 Mac ARM64 版](https://github.com/JumeiSama/SubRelay/releases/download/subrelay-mac-0.3.6/SubRelay-0.3.6-macOS-arm64.dmg)** · [项目官网](https://subrelay.luxsylva.tech/) · [安装与升级](desktop/mac/README.md) · [版本记录](https://github.com/JumeiSama/SubRelay/releases)
+
+## 0.3.6 · 启动直达账号池
+
+首次打开直接进入账号池，账号主标题优先显示邮箱。鼠标放在邮箱上可以查看原别名，也可用邮箱或别名搜索。没有邮箱的账号仍显示原名称。
+
+全新安装时，Claude、OpenAI、Gemini、Antigravity 和 Grok 各有一个默认分组。中文界面显示「OpenAI 默认分组」等名称。升级保留自建组、改动过的组和已有绑定，只移除未使用的重复预置组。
+
+[查看 0.3.6 更新说明](https://github.com/JumeiSama/SubRelay/releases/tag/subrelay-mac-0.3.6) · [下载 SHA-256 校验文件](https://github.com/JumeiSama/SubRelay/releases/download/subrelay-mac-0.3.6/SubRelay-0.3.6-macOS-arm64.dmg.sha256)
 
 ## 0.3.5 · 在应用内检查和安装更新
 
 点击侧栏版本号旁的「检查更新」，或从 Mac 顶部的 SubRelay 菜单、菜单栏图标打开更新窗口。查看说明后可选择安装或稍后提醒。可在 SubRelay 菜单中开启「自动检查更新」，默认关闭。安装前会验证更新清单和安装包的签名。
 
-**0.3.4 及更早版本** 需要先退出应用、备份数据，手动安装一次 0.3.5。以后可在应用内升级。安装重启会短暂中断网关，局域网共享需要重新开启。
+**0.3.4 及更早版本** 需要先退出应用、备份数据，手动安装一次最新版。以后可在应用内升级。安装重启会短暂中断网关，局域网共享需要重新开启。
 
 [查看 0.3.5 更新说明](https://github.com/JumeiSama/SubRelay/releases/tag/subrelay-mac-0.3.5) · [下载 SHA-256 校验文件](https://github.com/JumeiSama/SubRelay/releases/download/subrelay-mac-0.3.5/SubRelay-0.3.5-macOS-arm64.dmg.sha256)
 
@@ -40,7 +48,7 @@ SubRelay 是基于 Sub2API 的 Mac 本地账号池。用独立窗口管理上游
 
 ### 快速开始
 
-1. 打开 SubRelay 直接进入账号池，无需登录。首次使用请阅读并确认上游项目的合规声明。
+1. 打开 SubRelay 直接进入账号池，无需登录。请参阅[上游项目的合规声明](docs/legal/admin-compliance.zh.md)。
 2. 在「账号池」添加有权使用的上游账号，选择对应平台的分组。同组可以添加多个账号，按需调整优先级、并发和代理。
 3. 在「API 密钥」为同一分组创建密钥。点击窗口顶部的地址复制到兼容客户端，例如 `http://127.0.0.1:8080/v1`。端口被占用时以窗口显示为准。
 

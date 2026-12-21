@@ -262,7 +262,7 @@
           <template #cell-id="{ value }">
             <span class="font-mono text-xs text-gray-500 dark:text-gray-400">#{{ value }}</span>
           </template>
-          <template #cell-name="{ row, value }">
+          <template #cell-name="{ row }">
             <div :class="{ 'pool-identity': isDesktop }">
               <span v-if="isDesktop && isColumnVisible('platform_type')" class="pool-platform" aria-hidden="true">
                 <PlatformIcon :platform="row.platform" size="lg" />
@@ -282,11 +282,12 @@
                         rel="noopener noreferrer"
                         class="border-b border-dotted border-gray-300 font-medium text-gray-900 dark:border-dark-600 dark:text-white"
                       >
-                        {{ value }}
+                        {{ accountTitle(row) }}
                       </a>
                     </template>
                   </HelpTooltip>
-                  <span v-else class="pool-name font-medium text-gray-900 dark:text-white" :title="value">{{ value }}</span>
+                  <span v-else class="pool-name font-medium text-gray-900 dark:text-white"
+                    :title="accountTitle(row) === row.name ? row.name : accountTitle(row) + ' · ' + row.name">{{ accountTitle(row) }}</span>
                   <button
                     v-if="row.type === 'apikey' || (row.platform === 'antigravity' && row.type === 'upstream')"
                     type="button"
@@ -300,7 +301,7 @@
                   </button>
                 </div>
                 <span
-                  v-if="accountDisplayEmail(row) && (!isDesktop || accountDisplayEmail(row).toLowerCase() !== String(value).toLowerCase())"
+                  v-if="!isDesktop && accountDisplayEmail(row)"
                   class="text-xs text-gray-500 dark:text-gray-400 truncate max-w-[200px]"
                   :title="accountDisplayEmail(row) + (row.parent_chatgpt_account_id ? ' · ' + row.parent_chatgpt_account_id : '')"
                 >
@@ -310,7 +311,7 @@
                   <PlatformTypeBadge v-if="isColumnVisible('platform_type')" summary
                     :platform="row.platform" :type="row.type" :plan-type="getAccountPlanType(row)" />
                   <span v-if="isColumnVisible('groups') && accountGroupsForRow(row).length">
-                    {{ accountGroupsForRow(row).map(group => group.name).join('、') }}
+                    {{ accountGroupsForRow(row).map(groupLabel).join('、') }}
                   </span>
                 </div>
               </div>
@@ -362,7 +363,7 @@
             </div>
           </template>
           <template #cell-schedulable="{ row }">
-            <RelayControl v-if="isDesktop" kind="switch" :label="t('admin.accounts.columns.schedulable') + ' · ' + row.name"
+            <RelayControl v-if="isDesktop" kind="switch" :label="t('admin.accounts.columns.schedulable') + ' · ' + accountTitle(row)"
               :title="t(row.schedulable ? 'admin.accounts.schedulableEnabled' : 'admin.accounts.schedulableDisabled')"
               :value="pendingScheduling.get(row.id) ?? row.schedulable" :pending="pendingScheduling.has(row.id)"
               @toggle="handleToggleSchedulable(row, $event)" />
@@ -517,7 +518,7 @@
                 <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" /></svg>
                 <span class="text-xs">{{ t('common.delete') }}</span>
               </button>
-              <button :aria-label="t('common.more') + ' · ' + row.name" :title="t('common.more')" @click="openMenu(row, $event)" class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900 dark:hover:bg-dark-700 dark:hover:text-white">
+              <button :aria-label="t('common.more') + ' · ' + accountTitle(row)" :title="t('common.more')" @click="openMenu(row, $event)" class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900 dark:hover:bg-dark-700 dark:hover:text-white">
                 <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 12a.75.75 0 11-1.5 0 .75.75 0 011.5 0zM12.75 12a.75.75 0 11-1.5 0 .75.75 0 011.5 0zM18.75 12a.75.75 0 11-1.5 0 .75.75 0 011.5 0z" /></svg>
                 <span v-if="!isDesktop" class="text-xs">{{ t('common.more') }}</span>
               </button>
@@ -549,8 +550,8 @@
       @updated="handleBulkUpdated"
     />
     <TempUnschedStatusModal :show="showTempUnsched" :account="tempUnschedAcc" @close="showTempUnsched = false" @reset="handleTempUnschedReset" />
-    <ConfirmDialog :show="showDeleteDialog" :title="t('admin.accounts.deleteAccount')" :message="t('admin.accounts.deleteConfirm', { name: deletingAcc?.name })" :confirm-text="t('common.delete')" :cancel-text="t('common.cancel')" :danger="true" @confirm="confirmDelete" @cancel="showDeleteDialog = false" />
-    <ConfirmDialog :show="showCreateShadowDialog" :title="t('admin.accounts.createSparkShadow')" :message="t('admin.accounts.createSparkShadowConfirm', { name: creatingShadowAcc?.name })" @confirm="confirmCreateSparkShadow" @cancel="showCreateShadowDialog = false" />
+    <ConfirmDialog :show="showDeleteDialog" :title="t('admin.accounts.deleteAccount')" :message="t('admin.accounts.deleteConfirm', { name: deletingAcc && accountTitle(deletingAcc) })" :confirm-text="t('common.delete')" :cancel-text="t('common.cancel')" :danger="true" @confirm="confirmDelete" @cancel="showDeleteDialog = false" />
+    <ConfirmDialog :show="showCreateShadowDialog" :title="t('admin.accounts.createSparkShadow')" :message="t('admin.accounts.createSparkShadowConfirm', { name: creatingShadowAcc && accountTitle(creatingShadowAcc) })" @confirm="confirmCreateSparkShadow" @cancel="showCreateShadowDialog = false" />
     <ConfirmDialog :show="showExportDataDialog" :title="t('admin.accounts.dataExport')" :message="t('admin.accounts.dataExportConfirmMessage')" :confirm-text="t('admin.accounts.dataExportConfirm')" :cancel-text="t('common.cancel')" @confirm="handleExportData" @cancel="showExportDataDialog = false">
       <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
         <input type="checkbox" class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500" v-model="includeProxyOnExport" />
@@ -564,6 +565,7 @@
 </template>
 
 <script setup lang="ts">
+import { accountDisplayEmail, accountTitle, groupLabel } from '@/utils/desktopLabels'
 import PlatformIcon from '@/components/common/PlatformIcon.vue'
 import RelayControl from '@/components/common/RelayControl.vue'
 import { isDesktop } from '@/desktop'
@@ -1888,12 +1890,6 @@ function getAntigravityTierLabel(row: any): string | null {
   }
 }
 
-// 账号显示邮箱:优先账号自身(extra/credentials),影子账号回退母账号 parent_email。
-// 供名称单元格 v-if/标题/文本三处共用,避免同一回退链在模板里重复三次。
-function accountDisplayEmail(row: any): string {
-  return row.extra?.email_address || row.extra?.email || row.credentials?.email || row.parent_email || ''
-}
-
 function accountHomepageUrl(row: Account): string {
   if (row.type !== 'apikey' || typeof row.credentials?.base_url !== 'string') return ''
   const baseUrl = sanitizeUrl(row.credentials.base_url)
@@ -2354,7 +2350,7 @@ const accountMatchesCurrentFilters = (account: Account) => {
     }
   }
   const search = String(filters.search || '').trim().toLowerCase()
-  if (search && !account.name.toLowerCase().includes(search)) return false
+  if (search && !account.name.toLowerCase().includes(search) && !accountTitle(account).toLowerCase().includes(search)) return false
   return true
 }
 const mergeRuntimeFields = (oldAccount: Account, updatedAccount: Account): Account => ({

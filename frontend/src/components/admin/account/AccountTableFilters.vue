@@ -25,6 +25,7 @@
 </template>
 
 <script setup lang="ts">
+import { groupLabel } from '@/utils/desktopLabels'
 import Icon from '@/components/icons/Icon.vue'
 import { isDesktop } from '@/desktop'
 import { computed, ref } from 'vue'; import { useI18n } from 'vue-i18n'; import Select from '@/components/common/Select.vue'; import SearchInput from '@/components/common/SearchInput.vue'
@@ -50,7 +51,7 @@ const privacyOpts = computed(() => [
 const gOpts = computed(() => [
   { value: '', label: t('admin.accounts.allGroups') },
   { value: 'ungrouped', label: t('admin.accounts.ungroupedGroup') },
-  ...(props.groups || []).map(g => ({ value: String(g.id), label: g.name }))
+  ...(props.groups || []).map(g => ({ value: String(g.id), label: groupLabel(g) }))
 ])
 // 折叠后仍展示有效条件的数量，避免列表已经被筛选却看不出原因。
 const expanded = ref(false)

@@ -31,12 +31,18 @@ func RegisterAdminRoutes(
 	admin.Use(panelRateLimiter.Global())
 	// 审计中间件挂在认证之后：所有管理面变更类操作 + 敏感读取入审计日志
 	admin.Use(gin.HandlerFunc(auditLog))
-	admin.Use(middleware.AdminComplianceGuard(settingService))
+	// 桌面控制台通过原生窗口会话访问。只在服务器版挂载部署确认流程，
+	// 不代用户写入接受记录，也不改变两种模式的身份验证和审计。
+	if !settingService.IsLocalDesktop() {
+		admin.Use(middleware.AdminComplianceGuard(settingService))
+	}
 	// 受限密钥的账户操作走独立资源校验，普通管理员保持原处理器。
 	admin.Use(h.Admin.Account.ScopedAdminKeyAccounts)
 	{
 		// 部署与运营合规确认
-		registerAdminComplianceRoutes(admin, h)
+		if !settingService.IsLocalDesktop() {
+			registerAdminComplianceRoutes(admin, h)
+		}
 
 		// 定时测试计划
 		registerScheduledTestRoutes(admin, h)

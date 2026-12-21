@@ -95,7 +95,7 @@ watch(
   () => authStore.isAuthenticated,
   (isAuthenticated, oldValue) => {
     if (isAuthenticated) {
-      if (authStore.isAdmin) {
+      if (!isDesktop && authStore.isAdmin) {
         adminComplianceStore.fetchStatus().catch((error) => {
           console.error('Failed to fetch admin compliance status:', error)
         })
@@ -143,7 +143,7 @@ onBeforeUnmount(() => {
 })
 
 onMounted(async () => {
-  window.addEventListener('admin-compliance-required', onAdminComplianceRequired)
+  if (!isDesktop) window.addEventListener('admin-compliance-required', onAdminComplianceRequired)
 
   // Check if setup is needed
   try {
@@ -166,13 +166,10 @@ onMounted(async () => {
 
 <template>
   <NavigationProgress />
-  <!-- 首次确认前不挂载管理页面，避免请求被拦截后留下空表。确认完成后由 Vue 自动挂载。 -->
-  <template v-if="!isDesktop || !authStore.isAdmin || !adminComplianceStore.shouldShow">
-    <!-- 桌面侧栏跨页面共用。保留同一块画布，镜片才能从上一个选项连续滑到新选项。 -->
-    <AppSidebar v-if="isDesktop" />
-    <RouterView />
-  </template>
+  <!-- 桌面端直接进入账号池。侧栏跨页面共用，保持选中标记连续滑动。 -->
+  <AppSidebar v-if="isDesktop" />
+  <RouterView />
   <Toast />
   <AnnouncementPopup v-if="!isDesktop" />
-  <AdminComplianceDialog />
+  <AdminComplianceDialog v-if="!isDesktop" />
 </template>

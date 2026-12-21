@@ -138,7 +138,7 @@ func registerRoutes(
 		lan := &desktopLAN{cfg: cfg, gateway: newLANGateway(cfg)}
 		registerGateway(lan.gateway)
 		control := v1.Group("/admin", gin.HandlerFunc(adminAuth), panelRateLimiter.Global(),
-			gin.HandlerFunc(auditLog), middleware2.AdminComplianceGuard(settingService))
+			gin.HandlerFunc(auditLog))
 		control.GET("/lan", lan.handle)
 		control.PUT("/lan", lan.handle)
 		return

@@ -922,7 +922,7 @@ router.beforeEach(async (to, _from, next) => {
     return
   }
 
-  if ((requiresAdmin || isDesktop) && authStore.isAdmin) {
+  if (!isDesktop && requiresAdmin && authStore.isAdmin) {
     const adminComplianceStore = useAdminComplianceStore()
     if (!adminComplianceStore.initialized) {
       try {

@@ -231,6 +231,7 @@
 </template>
 
 <script setup lang="ts">
+import { groupLabel } from '@/utils/desktopLabels'
 import RelayControl from '@/components/common/RelayControl.vue'
 import { isDesktop } from '@/desktop'
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
@@ -434,7 +435,7 @@ const apiKeyOptions = computed<SelectOption[]>(() => [
 ])
 const groupOptions = computed<SelectOption[]>(() => [
   { value: null, label: t('admin.usage.allGroups') },
-  ...groups.value.map((group) => ({ value: group.id, label: group.name })),
+  ...groups.value.map((group) => ({ value: group.id, label: groupLabel(group) })),
 ])
 const modelOptions = computed<SelectOption[]>(() => [
   { value: null, label: t('admin.usage.allModels') },

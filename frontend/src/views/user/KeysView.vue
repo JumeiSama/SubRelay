@@ -166,7 +166,7 @@
               >
                 <GroupBadge
                   v-if="row.group"
-                  :name="row.group.name"
+                  :name="groupLabel(row.group)"
                   :platform="row.group.platform"
                   :subscription-type="row.group.subscription_type"
                   :rate-multiplier="row.group.rate_multiplier"
@@ -1153,6 +1153,7 @@
 </template>
 
 <script setup lang="ts">
+import { groupLabel, groupDescription } from '@/utils/desktopLabels'
 import Toggle from '@/components/common/Toggle.vue'
 import RelayControl from '@/components/common/RelayControl.vue'
 import { isDesktop } from '@/desktop'
@@ -1468,7 +1469,7 @@ const shouldSubmitEditStatus = (key: ApiKey, status: 'active' | 'inactive') => {
 const groupFilterOptions = computed(() => [
   { value: '', label: t('keys.allGroups') },
   { value: 0, label: t('keys.noGroup') },
-  ...groups.value.map((g) => ({ value: g.id, label: g.name }))
+  ...groups.value.map((g) => ({ value: g.id, label: groupLabel(g) }))
 ])
 
 const statusFilterOptions = computed(() => [
@@ -1499,8 +1500,8 @@ const onStatusFilterChange = (value: string | number | boolean | null) => {
 const groupOptions = computed(() =>
   groups.value.map((group) => ({
     value: group.id,
-    label: group.name,
-    description: group.description,
+    label: groupLabel(group),
+    description: groupDescription(group),
     rate: group.rate_multiplier,
     userRate: userGroupRates.value[group.id] ?? null,
     peakRateEnabled: group.peak_rate_enabled,
