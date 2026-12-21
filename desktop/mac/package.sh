@@ -8,7 +8,7 @@ trap 'rm -rf "$stage"' EXIT
 # 构建号单独递增，保留每次打包的独立目录，便于校验和回归测试。
 version=$(cat backend/cmd/server/VERSION)
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "版本号格式错误" >&2; exit 1; }
-build=13
+build=14
 out="work/release-$build"
 mkdir -p "$out"
 dmg="SubRelay-$version-macOS-arm64.dmg"
@@ -27,6 +27,7 @@ cat >"$C/Info.plist" <<PLIST
 <key>CFBundleIconFile</key><string>SubRelay.icns</string>
 <key>CFBundleVersion</key><string>$build</string>
 <key>CFBundleShortVersionString</key><string>$version</string>
+<key>NSLocalNetworkUsageDescription</key><string>允许同一子网的设备使用 API 密钥连接你开启的 SubRelay 局域网网关。</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
 </dict></plist>
 PLIST

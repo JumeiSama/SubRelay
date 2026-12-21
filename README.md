@@ -4,6 +4,12 @@ SubRelay 是基于 Sub2API 的 Mac 本地账号池。用独立窗口管理上游
 
 **[下载 Mac ARM64 版](https://github.com/JumeiSama/SubRelay/releases/download/subrelay-mac-0.3.1/SubRelay-0.3.1-macOS-arm64.dmg)** · [项目官网](https://subrelay.luxsylva.tech/) · [安装与升级](desktop/mac/README.md) · [版本记录](https://github.com/JumeiSama/SubRelay/releases)
 
+## 0.3.2 · 源码构建
+
+在窗口顶部点击「局域网」，选择 Wi-Fi 或以太网的私有 IPv4 地址，打开「允许局域网连接」。点击弹窗中的地址复制到同一子网的客户端，并填写 API 密钥。本机网关地址保持不变，管理控制台只在本机开放。
+
+共享默认关闭，退出应用后自动停止。HTTP 会明文传输密钥与请求内容，请仅在可信网络使用。详见[局域网访问与排查](desktop/mac/README.md#局域网访问)。
+
 ## 0.3.1
 
 点击侧栏时，Liquid Glass 选中标记会滑到新页面对应的位置。账号池为搜索框和按钮留出完整的显示空间，窗口较窄时操作按钮会整组换行。自动刷新倒计时使用等宽数字，避免切换秒数时按钮跳动。

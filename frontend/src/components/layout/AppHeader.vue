@@ -28,6 +28,8 @@
         <RelayControl v-if="isDesktop" kind="copy" :label="gatewayURL" :copied="copied"
           :title="t('nav.copyGateway')" :press="async () => { await copyToClipboard(gatewayURL) }" />
 
+        <DesktopLAN v-if="isDesktop" />
+
         <!-- Docs Link -->
         <a
           v-if="docUrl && !isDesktop"
@@ -254,6 +256,7 @@
 </template>
 
 <script setup lang="ts">
+import DesktopLAN from './DesktopLAN.vue'
 import RelayControl from '@/components/common/RelayControl.vue'
 import { useClipboard } from '@/composables/useClipboard'
 import { isDesktop } from '@/desktop'

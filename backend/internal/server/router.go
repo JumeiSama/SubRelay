@@ -127,9 +127,20 @@ func registerRoutes(
 	routes.RegisterAuthRoutes(v1, h, jwtAuth, auditLog, redisClient, settingService, panelRateLimiter)
 	routes.RegisterUserRoutes(v1, h, jwtAuth, auditLog, settingService, panelRateLimiter)
 	routes.RegisterAdminRoutes(v1, h, adminAuth, auditLog, stepUpAuth, settingService, panelRateLimiter)
-	routes.RegisterGatewayRoutes(r, h, apiKeyAuth, apiKeyService, subscriptionService, opsService, settingService, compositeResolver, cfg)
+	registerGateway := func(engine *gin.Engine) {
+		routes.RegisterGatewayRoutes(engine, h, apiKeyAuth, apiKeyService, subscriptionService, opsService, settingService, compositeResolver, cfg)
+	}
+	registerGateway(r)
 	// 桌面客户端仅运行控制台和网关，不注册收银台、回调或外部发布入口。
 	if cfg.LocalDesktop {
+		// 独立路由表只注册有密钥鉴权的网关。静态页面、健康检查、控制台
+		// 及开关本身只存在于原来的 127.0.0.1 服务。
+		lan := &desktopLAN{cfg: cfg, gateway: newLANGateway(cfg)}
+		registerGateway(lan.gateway)
+		control := v1.Group("/admin", gin.HandlerFunc(adminAuth), panelRateLimiter.Global(),
+			gin.HandlerFunc(auditLog), middleware2.AdminComplianceGuard(settingService))
+		control.GET("/lan", lan.handle)
+		control.PUT("/lan", lan.handle)
 		return
 	}
 	routes.RegisterModelPlazaRoutes(v1, h, optionalJWTAuth, settingService, panelRateLimiter)
