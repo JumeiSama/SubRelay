@@ -90,6 +90,10 @@ figcaption { font-size: .8rem; text-align: center; margin-top: 18px }
 .features { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 5%; margin-top: 42px }
 .features article { border-top: 1px solid #c3cfeb; padding-top: 22px }
 .features p, li p, .end p { margin-top: 8px }
+#lan { border-bottom: 1px solid var(--rule) }
+#lan p { margin-block: 16px }
+#lan figure { width: min(100%, 449px); margin: 0 auto }
+#lan figure a { border-radius: 5% / 7% }
 .guide { background: #edf2fc; padding-block: 80px }
 .split { display: grid; grid-template-columns: .95fr 1.05fr; gap: 7%; align-items: center }
 ol { padding: 0; list-style: none; margin: 32px 0 22px; counter-reset: guide }
