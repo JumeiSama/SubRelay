@@ -191,6 +191,7 @@ export default {
     lanReadError: '无法确认共享状态，请刷新重试。',
     lanSaveError: '未能确认更改，请刷新并检查网卡和端口是否可用。',
     copyGateway: '复制网关地址',
+    checkForUpdates: '检查更新',
     desktopKeyLimit: '本地模式不计费。移除旧的消费限额后才能使用此密钥。',
     dashboard: '仪表盘',
     announcements: '公告',

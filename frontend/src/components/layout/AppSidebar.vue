@@ -25,7 +25,14 @@
         >
           {{ siteName }}
         </router-link>
-        <span v-if="isDesktop && siteVersion" class="relay-version">v{{ siteVersion }}</span>
+        <!-- 仅由 Mac 窗口拦截此链接，避免调用服务器版的二进制更新接口。 -->
+        <a
+          v-if="isDesktop && siteVersion && !sidebarCollapsed"
+          class="relay-version"
+          href="subrelay:check-for-updates"
+        >
+          v{{ siteVersion }} <span>{{ t('nav.checkForUpdates') }}</span>
+        </a>
         <!-- Version Badge -->
         <VersionBadge v-if="!isDesktop" :version="siteVersion" />
       </div>

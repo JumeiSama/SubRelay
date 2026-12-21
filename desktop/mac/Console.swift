@@ -8,6 +8,7 @@ final class Console: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDel
                           backing: .buffered, defer: false)
     private let web = WKWebView()
     private var origin: URL?
+    var onCheckForUpdates: (() -> Void)?
 
     override init() {
         super.init()
@@ -78,6 +79,17 @@ final class Console: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDel
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         guard let url = action.request.url, let origin else { decisionHandler(.cancel); return }
+        // 侧栏只允许本机控制台的主框架请求打开更新窗口。下载地址、安装与
+        // 重启均留在原生端，不向网页或局域网网关暴露安装接口。
+        if url.absoluteString == "subrelay:check-for-updates" {
+            decisionHandler(.cancel)
+            let source = action.sourceFrame.securityOrigin
+            if action.navigationType == .linkActivated, action.sourceFrame.isMainFrame,
+               source.protocol == origin.scheme, source.host == origin.host, source.port == origin.port {
+                onCheckForUpdates?()
+            }
+            return
+        }
         if url.scheme == origin.scheme && url.host == origin.host && url.port == origin.port {
             if action.shouldPerformDownload {
                 decisionHandler(.download)

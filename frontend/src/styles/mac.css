@@ -56,7 +56,9 @@ html.subrelay.dark {
 .subrelay .sidebar-header-collapsed { gap: 0; padding: 0; justify-content: center }
 .subrelay .sidebar .sidebar-logo { width: 40px; height: 40px; min-width: 40px; flex-basis: 40px; box-shadow: none }
 .subrelay .sidebar-brand-title { font-size: 1.125rem; font-weight: 700; color: var(--ink); letter-spacing: -.04em; line-height: 1.25 }
-.subrelay .relay-version { font: 12px ui-monospace, Menlo, monospace; color: var(--secondary) }
+.subrelay .relay-version { display: inline-flex; align-items: center; gap: 6px; font: 12px ui-monospace, Menlo, monospace; color: var(--secondary) }
+.subrelay .relay-version span { font-family: -apple-system, system-ui, sans-serif; color: var(--accent) }
+.subrelay .relay-version:is(:hover, :focus-visible) span { text-decoration: underline }
 .subrelay .sidebar-nav, .subrelay .sidebar > .mt-auto { padding: 12px; border: 0 }
 .subrelay .sidebar-link {
   padding: 11px 13px; border-radius: 14px; gap: 12px;

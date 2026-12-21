@@ -8,7 +8,8 @@ trap 'rm -rf "$stage"' EXIT
 # 构建号单独递增，保留每次打包的独立目录，便于校验和回归测试。
 version=$(cat backend/cmd/server/VERSION)
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "版本号格式错误" >&2; exit 1; }
-build=16
+build=17
+sparkle=$(bash desktop/mac/sparkle.sh)
 out="work/release-$build"
 mkdir -p "$out"
 dmg="SubRelay-$version-macOS-arm64.dmg"
@@ -17,7 +18,13 @@ C="$A/Contents"
 R="$C/Resources"
 mkdir -p "$C/MacOS" "$R"
 ln -sfn /Applications "$stage/Applications"
-swiftc -O -target arm64-apple-macos13.0 desktop/mac/main.swift desktop/mac/Console.swift -o "$C/MacOS/SubRelay"
+# 保留 Sparkle 内部的符号链接、XPC 服务与独立安装程序，确保应用退出后
+# 仍能完成替换。使用相对运行路径，移到「应用程序」后无需构建机环境。
+ditto "$sparkle/Sparkle.framework" "$C/Frameworks/Sparkle.framework"
+cp "$sparkle/LICENSE" "$R/Sparkle-LICENSE"
+swiftc -O -target arm64-apple-macos13.0 -F "$sparkle" -framework Sparkle \
+  -Xlinker -rpath -Xlinker @executable_path/../Frameworks \
+  desktop/mac/main.swift desktop/mac/Console.swift -o "$C/MacOS/SubRelay"
 cat >"$C/Info.plist" <<PLIST
 <plist version="1.0"><dict>
 <key>CFBundleIdentifier</key><string>com.jumeisama.sub2api</string>
@@ -27,6 +34,17 @@ cat >"$C/Info.plist" <<PLIST
 <key>CFBundleIconFile</key><string>SubRelay.icns</string>
 <key>CFBundleVersion</key><string>$build</string>
 <key>CFBundleShortVersionString</key><string>$version</string>
+<key>CFBundleDevelopmentRegion</key><string>zh_CN</string>
+<key>CFBundleAllowMixedLocalizations</key><true/>
+<key>SUFeedURL</key><string>https://github.com/JumeiSama/SubRelay/releases/latest/download/appcast.xml</string>
+<key>SUPublicEDKey</key><string>$(cat desktop/mac/sparkle.pub)</string>
+<key>SURequireSignedFeed</key><true/>
+<key>SURequireFeedBundleIdentifier</key><true/>
+<key>SUSignedFeedFailureExpirationInterval</key><integer>0</integer>
+<key>SUVerifyUpdateBeforeExtraction</key><true/>
+<key>SUAllowsPackageUpdates</key><false/>
+<key>SUEnableAutomaticChecks</key><false/>
+<key>SUAllowsAutomaticUpdates</key><false/>
 <key>NSLocalNetworkUsageDescription</key><string>允许同一子网的设备使用 API 密钥连接你开启的 SubRelay 局域网网关。</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
 </dict></plist>

@@ -191,6 +191,7 @@ export default {
     lanReadError: 'Unable to verify LAN status. Refresh to try again.',
     lanSaveError: 'Unable to confirm the change. Refresh and check the interface and port.',
     copyGateway: 'Copy gateway URL',
+    checkForUpdates: 'Updates',
     desktopKeyLimit: 'Local mode has no billing. Remove old spending limits to use this key.',
     dashboard: 'Dashboard',
     announcements: 'Announcements',

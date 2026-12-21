@@ -1,10 +1,17 @@
-# SubRelay 0.3.4 · Apple Silicon
+# SubRelay 0.3.5 · Apple Silicon
 
-将 SubRelay.app 拖入 Applications，打开后直接进入账号池。控制台只接受本次启动的应用会话，无需邮箱或密码。菜单栏只显示图标，点击即可打开控制台或退出。数据目录可从窗口顶部的 SubRelay 菜单打开。
+将 SubRelay.app 拖入 Applications，打开后直接进入账号池。控制台只接受本次启动的应用会话，无需邮箱或密码。菜单栏只显示图标，点击即可打开控制台、检查更新或退出。数据目录可从窗口顶部的 SubRelay 菜单打开。
 
 默认仅监听本机，默认使用 8080、25432、26379，端口占用时顺延。退出请使用菜单栏「退出 SubRelay」。完全退出后可备份整个 `~/Library/Application Support/Sub2API` 目录。目录包含数据库和明文密钥，请勿分享。独立数据目录不会自动迁移已有服务器。
 
 仅做了临时签名，未经 Apple 公证。部署目标 macOS 13+。内含 PostgreSQL 17.12 和 Redis 7.2.12。
+
+## 检查与安装更新
+
+- 从 0.3.4 或更早版本升级时，请先完全退出旧版、备份数据，再用 DMG 手动替换一次。请将应用放到「应用程序」中运行，挂载的只读镜像不能原地更新。
+- 点击侧栏版本号旁的「检查更新」，或从顶部 SubRelay 菜单、菜单栏图标选择「检查更新…」。检查时会访问 GitHub 的最新正式版。需要定期提醒时，勾选 SubRelay 菜单中的「自动检查更新」。此选项默认关闭，开启后仍由你决定何时安装。
+- 查看更新说明，确认下载并安装。应用会验证签名，在重启前停止本地网关并等待数据库退出。请在没有进行中请求时安装。账号、密钥和设置沿用原数据目录。重启后需要重新开启局域网共享。
+- 如果检查失败，请确认可以访问 GitHub Releases。遇到签名校验失败时请停止安装，等待修复后再试。
 
 ## 控制台
 
@@ -59,7 +66,15 @@
 (cd frontend && pnpm install --frozen-lockfile)
 npm --prefix glass ci
 bash desktop/mac/build.sh
-(cd work/release-16 && shasum -a 256 -c SubRelay-0.3.4-macOS-arm64.dmg.sha256)
+(cd work/release-17 && shasum -a 256 -c SubRelay-0.3.5-macOS-arm64.dmg.sha256)
 ```
 
 控制台与官网共用 [Liquid Glass 控件及构建脚本](../../glass/README.md)。生成桌面安装包时请运行完整的构建脚本，确保在 Go 嵌入资源前装入控件和样式。
+
+### 发布带签名的正式更新
+
+构建脚本会下载并校验 [Sparkle 2.11.0](https://github.com/sparkle-project/Sparkle/releases/tag/2.11.0)，也可以预先将官方 tar.xz 放在 `work/sparkle-2.11.0/` 下。普通构建只使用 `desktop/mac/sparkle.pub` 中的公钥。正式发布需要在 macOS 钥匙串中保留账户名为 `com.jumeisama.sub2api` 的 Sparkle 私钥。请加密备份私钥，切勿提交或上传。丢失密钥后，已安装的临时签名版本将无法信任新密钥签发的更新。
+
+1. 递增 `backend/cmd/server/VERSION` 与 `package.sh` 的构建号。运行完整构建，将本次更新说明写入纯文本文件，例如 `work/notes17.txt`。
+2. 在仓库根目录执行 `bash desktop/mac/appcast.sh work/release-17 work/notes17.txt`。按实际构建号替换路径。脚本会校验镜像、嵌入说明、签署清单和镜像并验证签名。重新打包或修改说明后需要重新生成清单。
+3. 创建标签为 `subrelay-mac-0.3.5`（替换为实际版本号）的 GitHub Release 草稿。同时上传 DMG、对应的 `.sha256` 和 `appcast.xml`。核对附件后再发布为 Latest，确保 [稳定版更新清单](https://github.com/JumeiSama/SubRelay/releases/latest/download/appcast.xml) 始终可用。发布后下载此清单与本地逐字节比对，并从应用内检查更新。可在没有签名私钥的 Mac 上执行 `bash desktop/mac/verify-update.sh work/release-17`，独立核对版本、下载地址及两份签名。

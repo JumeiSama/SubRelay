@@ -1,9 +1,14 @@
 import Cocoa
+import Sparkle
 
 // 由应用统一管理服务和窗口，菜单栏和 Dock 均可唤回同一控制台。
 final class Controller: NSObject, NSApplicationDelegate {
     let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     let console = Console()
+    // 整个应用只保留一个更新会话。Sparkle 安装时会请求正常退出，
+    // 由 applicationShouldTerminate 等待 API、Redis 和 PostgreSQL 停止。
+    private let updates = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil,
+                                                        userDriverDelegate: nil)
     // 与 start.sh 共用数据目录，打开目录时也遵循隔离实例的设置。
     let data = ProcessInfo.processInfo.environment["SUB2API_HOME"].flatMap {
         $0.isEmpty ? nil : URL(fileURLWithPath: $0, isDirectory: true)
@@ -13,6 +18,7 @@ final class Controller: NSObject, NSApplicationDelegate {
     var quitting = false
 
     func applicationDidFinishLaunching(_ note: Notification) {
+        console.onCheckForUpdates = { [weak self] in self?.updates.checkForUpdates(nil) }
         installMenus()
         showPanel()
         // 菜单栏只占一个图标的位置。状态提示放在悬停文字里，窗口关闭后仍能唤回。
@@ -23,6 +29,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         item.button?.setAccessibilityLabel("SubRelay")
         let menu = NSMenu()
         menu.addItem(withTitle: "打开控制台", action: #selector(showPanel), keyEquivalent: "").target = self
+        addUpdateCheck(to: menu)
         menu.addItem(.separator())
         menu.addItem(withTitle: "退出 SubRelay", action: #selector(stop), keyEquivalent: "").target = self
         item.menu = menu
@@ -61,6 +68,18 @@ final class Controller: NSObject, NSApplicationDelegate {
         }}
         do { try service.run() } catch { NSAlert(error: error).runModal(); stop() }
     }
+    private func addUpdateCheck(to menu: NSMenu) {
+        // 直接使用框架的菜单校验，在安装过程中禁用重复操作。
+        menu.addItem(withTitle: "检查更新…", action: #selector(SPUStandardUpdaterController.checkForUpdates(_:)),
+                     keyEquivalent: "").target = updates
+    }
+
+    @objc private func toggleUpdateChecks(_ sender: NSMenuItem) {
+        // Sparkle 持久化开关并重新安排定时检查。后台检查只提示，不自动安装。
+        updates.updater.automaticallyChecksForUpdates.toggle()
+        sender.state = updates.updater.automaticallyChecksForUpdates ? .on : .off
+    }
+
     // 纯代码 AppKit 应用没有默认的编辑菜单。使用响应链把快捷键转交给当前输入框。
     private func installMenus() {
         let main = NSMenu()
@@ -72,6 +91,10 @@ final class Controller: NSObject, NSApplicationDelegate {
         let application = submenu("SubRelay")
         // 版本信息集中在系统“关于”面板，避免在菜单栏或主界面反复显示打包编号。
         application.addItem(withTitle: "关于 SubRelay", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "").target = NSApp
+        addUpdateCheck(to: application)
+        let automatic = application.addItem(withTitle: "自动检查更新", action: #selector(toggleUpdateChecks(_:)), keyEquivalent: "")
+        automatic.target = self
+        automatic.state = updates.updater.automaticallyChecksForUpdates ? .on : .off
         application.addItem(.separator())
         application.addItem(withTitle: "打开控制台", action: #selector(showPanel), keyEquivalent: "0").target = self
         application.addItem(withTitle: "打开数据目录", action: #selector(folder), keyEquivalent: "").target = self
