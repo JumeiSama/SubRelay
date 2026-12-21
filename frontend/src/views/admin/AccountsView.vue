@@ -31,7 +31,7 @@
                   <span class="hidden md:inline">
                     {{
                       autoRefreshEnabled
-                        ? t('admin.accounts.autoRefreshCountdown', { seconds: autoRefreshCountdown })
+                        ? t('admin.accounts.autoRefreshCountdown', { seconds: autoRefreshDisplay })
                         : t('admin.accounts.autoRefresh')
                     }}
                   </span>
@@ -832,6 +832,10 @@ const autoRefreshIntervals = [5, 10, 15, 30] as const
 const autoRefreshEnabled = ref(false)
 const autoRefreshIntervalSeconds = ref<(typeof autoRefreshIntervals)[number]>(30)
 const autoRefreshCountdown = ref(0)
+// 桌面端用两位等宽数字，避免从 10 秒跳到 9 秒时触发工具栏换行。计时逻辑仍使用原始秒数。
+const autoRefreshDisplay = computed(() =>
+  isDesktop ? String(autoRefreshCountdown.value).padStart(2, '0') : autoRefreshCountdown.value
+)
 const autoRefreshETag = ref<string | null>(null)
 const autoRefreshFetching = ref(false)
 const AUTO_REFRESH_SILENT_WINDOW_MS = 15000

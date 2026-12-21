@@ -33,8 +33,18 @@
 
     <!-- Navigation -->
     <nav ref="sidebarNavRef" class="sidebar-nav scrollbar-hide">
+      <RelayControl
+        v-if="isDesktop"
+        kind="navigation"
+        size="lg"
+        :label="siteName"
+        :value="route.path"
+        :options="desktopNavItems"
+        :collapsed="sidebarCollapsed"
+        @select="navigateDesktop"
+      />
       <!-- Admin View: Admin menu first, then personal menu -->
-      <template v-if="isAdmin">
+      <template v-else-if="isAdmin">
         <!-- Admin Section -->
         <div class="sidebar-section">
           <template v-for="item in adminNavItems" :key="item.path">
@@ -104,7 +114,7 @@
         </div>
 
         <!-- Personal Section for Admin (hidden in simple mode) -->
-        <div v-if="!isDesktop && !authStore.isSimpleMode" class="sidebar-section">
+        <div v-if="!authStore.isSimpleMode" class="sidebar-section">
           <div class="sidebar-section-title" :class="{ 'sidebar-section-title-collapsed': sidebarCollapsed }" :aria-hidden="sidebarCollapsed ? 'true' : 'false'">
             <span class="sidebar-section-title-text" :class="{ 'sidebar-section-title-text-collapsed': sidebarCollapsed }">
               {{ t('nav.myAccount') }}
@@ -214,6 +224,7 @@ import { computed, h, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'v
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useAdminSettingsStore, useAppStore, useAuthStore, useOnboardingStore } from '@/stores'
+import RelayControl from '@/components/common/RelayControl.vue'
 import VersionBadge from '@/components/common/VersionBadge.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { sanitizeSvg } from '@/utils/sanitize'
@@ -801,18 +812,22 @@ const customMenuItemsForAdmin = computed(() => {
     .sort((a, b) => a.sort_order - b.sort_order)
 })
 
+// 桌面只列出本地管理任务。路由是唯一的选中状态，后退、前进和点击品牌回首页也会同步。
+const desktopNavItems = computed(() => [
+  { value: '/admin/accounts', label: t('nav.accountPool'), icon: 'accounts' },
+  { value: '/admin/groups', label: t('nav.groups'), icon: 'groups' },
+  { value: '/admin/proxies', label: t('nav.proxies'), icon: 'proxies' },
+  { value: '/keys', label: t('nav.apiKeys'), icon: 'keys' },
+  { value: '/usage', label: t('nav.usage'), icon: 'usage' }
+])
+
+function navigateDesktop(path: string) {
+  handleMenuItemClick(path)
+  void router.push(path)
+}
+
 // Admin navigation items
 const adminNavItems = computed((): NavItem[] => {
-  // 只列出本地管理任务，避免旧数据库的自定义导航和功能开关重新引入商城。
-  if (isDesktop) {
-    return [
-      { path: '/admin/accounts', label: t('nav.accountPool'), icon: UsersIcon },
-      { path: '/admin/groups', label: t('nav.groups'), icon: FolderIcon },
-      { path: '/admin/proxies', label: t('nav.proxies'), icon: ServerIcon },
-      { path: '/keys', label: t('nav.apiKeys'), icon: KeyIcon },
-      { path: '/usage', label: t('nav.usage'), icon: ChartIcon }
-    ]
-  }
   const baseItems: NavItem[] = [
     { path: '/admin/dashboard', label: t('nav.dashboard'), icon: DashboardIcon },
     { path: '/admin/ops', label: t('nav.ops'), icon: ChartIcon, featureFlag: flagOpsMonitoring },

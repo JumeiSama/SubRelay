@@ -16,7 +16,7 @@ html.subrelay {
   --track: #e5ebf5;
   --shadow: 0 6px 22px #243e7910, 0 1px 3px #25377808;
   --side: clamp(192px, 15vw, 234px);
-  --inset: clamp(16px, 1.7vw, 30px);
+  --inset: clamp(20px, 2vw, 36px);
   font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
 }
 html.subrelay.dark {
@@ -65,11 +65,20 @@ html.subrelay.dark {
 .subrelay .sidebar-link-collapsed { justify-content: center; gap: 0; padding-inline: 0 }
 .subrelay .sidebar-link svg { width: 19px; height: 19px }
 .subrelay .sidebar-link:hover { background: var(--pane); color: var(--accent) }
-.subrelay .sidebar-link-active, .subrelay .sidebar-link-active:hover {
-  background: linear-gradient(110deg,#385fe9,#5047d7);
-  color: white; box-shadow: 0 5px 14px #284cc32a, inset 0 1px #ffffff40; font-weight: 600
+/* 镜片画布比按钮宽，左右留出膨胀空间并避免触控板横滑带偏整列。 */
+.subrelay .sidebar-nav { padding: 12px 10px; overflow-x: hidden }
+.subrelay [data-control=navigation], .subrelay .relay-glass .relay-navigation { width: 100% }
+.subrelay .relay-glass .relay-navigation { background: transparent; gap: 6px }
+.subrelay .relay-navigation [role=radio] {
+  justify-content: flex-start; gap: 12px; padding-inline: 13px; color: var(--secondary);
 }
-.subrelay .sidebar-link-active svg { color: inherit }
+.subrelay .rail-only .relay-navigation [role=radio] { justify-content: center; padding-inline: 0 }
+.subrelay .relay-navigation [role=radio]:hover { color: var(--accent) }
+.subrelay .relay-navigation:not([data-glass-traveling]) [aria-checked=true] { color: white }
+.subrelay .relay-navigation .relay-selection {
+  background-color: var(--action);
+  box-shadow: 0 5px 14px #284cc32a, inset 0 1px #ffffff40;
+}
 .subrelay .relay-local {
   border-radius: 15px; background: var(--pane); border: 1px solid var(--line);
   box-shadow: var(--shadow); padding: 13px 14px; font-weight: 600; margin-bottom: 10px;
@@ -82,10 +91,12 @@ html.subrelay.dark {
 .subrelay .workspace > header {
   background: var(--canvas); border: 0; box-shadow: none;
 }
-.subrelay .workspace > header > div { height: 72px; padding-inline: var(--inset) }
+/* 固定页头会盖住下一行向外绘制的焦点环和玻璃高光。把原来的 72px 拆开，
+   保留表格高度，并确保按钮上方有独立的绘制空间。 */
+.subrelay .workspace > header > div { height: 60px; padding-inline: var(--inset) }
 .subrelay .workspace .page-heading { display: block }
 .subrelay .page-heading h1 { font-size: 1.45rem; letter-spacing: -.035em; color: var(--ink) }
-.subrelay .workspace main { padding: 0 var(--inset) 12px }
+.subrelay .workspace main { padding: 12px var(--inset) }
 .subrelay .workspace .table-page-layout {
   height: calc(100dvh - 84px);
   gap: 14px;
@@ -171,18 +182,20 @@ html.subrelay body button.select-trigger-error { border-color: var(--danger) }
 .subrelay.dark .workspace :is(.dark\:text-gray-300, .dark\:text-gray-400, .dark\:text-dark-400, .dark\:text-dark-500) { color: var(--secondary) }
 .subrelay .workspace :is(.text-primary-500, .text-primary-600, .text-primary-700) { color: var(--accent) }
 .subrelay .workspace .text-sm { font-size: .8125rem }
-/* 搜索及常用动作固定在首行，展开筛选时让各字段共享整个工作区。 */
+/* 让按钮组按实际文案宽度占位。搜索框先收窄，到达可读下限后整组按钮换行，
+   避免按窗口宽度猜测侧栏、语言和倒计时分别要预留多少空间。 */
 .subrelay .workspace .account-tools {
-  display: grid; grid-template-columns: minmax(145px, 380px) auto minmax(max-content,1fr);
-  align-items: center; gap: 12px 10px;
+  flex-flow: row wrap; justify-content: flex-start; align-items: center; gap: 12px 10px;
 }
 .subrelay .account-filters { display: contents }
-.subrelay .account-filters > div:first-child { grid-column: 1; width: min(100%, 380px) }
+.subrelay .account-filters > div:first-child { flex: 1 0 180px; max-width: 380px }
 .subrelay .account-filters .input { border-radius: 20px }
 .subrelay .relay-filter[aria-expanded=true], .subrelay .relay-filter:has(span) { background: var(--tint); color: var(--accent) }
-.subrelay .relay-filter-fields { display: grid; grid-column: 1/-1; grid-row: 2; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 8px }
+.subrelay .relay-filter-fields { display: grid; order: 1; flex-basis: 100%; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 8px }
 .subrelay .relay-filter-fields > div { width: 100%; grid-column: auto; min-width: 0 }
-.subrelay .account-commands { grid-column: 3; grid-row: 1; gap: 8px; justify-self: end }
+.subrelay .account-commands { margin-left: auto; gap: 8px; justify-content: flex-end }
+/* 按钮的基础样式会重置字体特性，等宽数字必须直接应用在按钮上。 */
+.subrelay .account-commands .btn { font-variant-numeric: tabular-nums }
 .subrelay .account-bulk {
   background: var(--pane);
   padding: 9px 14px;

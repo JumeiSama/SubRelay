@@ -7,11 +7,12 @@
 import { onBeforeUnmount, onMounted, ref, watchEffect } from 'vue'
 
 const props = withDefaults(defineProps<{
-  kind: 'create' | 'switch' | 'copy' | 'tabs'
+  kind: 'create' | 'switch' | 'copy' | 'tabs' | 'navigation'
   label: string
   title?: string
   value?: boolean | string
-  options?: Array<{value: string, label: string}>
+  options?: Array<{value: string, label: string, icon?: string}>
+  collapsed?: boolean
   size?: 'sm' | 'md' | 'lg'
   disabled?: boolean
   pending?: boolean

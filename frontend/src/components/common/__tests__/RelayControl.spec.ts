@@ -38,6 +38,26 @@ describe('SubRelay 桌面控件', () => {
     wrapper.unmount()
   })
 
+  it('侧栏切页和收起时复用同一块玻璃画布，路由确认后才更新选中项', async () => {
+    const { create, root } = installKit()
+    const options = [
+      { value: '/admin/accounts', label: '账号池', icon: 'accounts' },
+      { value: '/keys', label: 'API 密钥', icon: 'keys' }
+    ]
+    const wrapper = mount(RelayControl, {
+      props: { kind: 'navigation', label: 'SubRelay', value: '/admin/accounts', options }
+    })
+    root.update.mock.calls[0][0].change('/keys')
+    expect(wrapper.emitted('select')).toEqual([['/keys']])
+    expect(root.update).toHaveBeenLastCalledWith(expect.objectContaining({ value: '/admin/accounts' }))
+    await wrapper.setProps({ value: '/keys' })
+    await wrapper.setProps({ collapsed: true })
+    expect(root.update).toHaveBeenLastCalledWith(expect.objectContaining({ value: '/keys', options, collapsed: true }))
+    expect(create).toHaveBeenCalledTimes(1)
+    expect(root.dispose).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
   it('分段选择器传递实际选项值', () => {
     const { root } = installKit()
     const wrapper = mount(RelayControl, { props: { kind: 'tabs', label: '使用记录', value: 'usage' } })

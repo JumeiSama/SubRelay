@@ -4,7 +4,7 @@
     <div class="pointer-events-none fixed inset-0 bg-mesh-gradient"></div>
 
     <!-- Sidebar -->
-    <AppSidebar />
+    <AppSidebar v-if="!isDesktop" />
 
     <!-- Main Content Area -->
     <div

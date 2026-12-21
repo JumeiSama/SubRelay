@@ -2,6 +2,7 @@
 import { isDesktop } from '@/desktop'
 import { RouterView, useRouter, useRoute } from 'vue-router'
 import { computed, onMounted, onBeforeUnmount, watch } from 'vue'
+import AppSidebar from '@/components/layout/AppSidebar.vue'
 import Toast from '@/components/common/Toast.vue'
 import NavigationProgress from '@/components/common/NavigationProgress.vue'
 import AdminComplianceDialog from '@/components/admin/AdminComplianceDialog.vue'
@@ -166,7 +167,11 @@ onMounted(async () => {
 <template>
   <NavigationProgress />
   <!-- 首次确认前不挂载管理页面，避免请求被拦截后留下空表。确认完成后由 Vue 自动挂载。 -->
-  <RouterView v-if="!isDesktop || !authStore.isAdmin || !adminComplianceStore.shouldShow" />
+  <template v-if="!isDesktop || !authStore.isAdmin || !adminComplianceStore.shouldShow">
+    <!-- 桌面侧栏跨页面共用。保留同一块画布，镜片才能从上一个选项连续滑到新选项。 -->
+    <AppSidebar v-if="isDesktop" />
+    <RouterView />
+  </template>
   <Toast />
   <AnnouncementPopup v-if="!isDesktop" />
   <AdminComplianceDialog />

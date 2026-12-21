@@ -1,4 +1,4 @@
-# SubRelay 0.3.0 · Apple Silicon
+# SubRelay 0.3.1 · Apple Silicon
 
 将 SubRelay.app 拖入 Applications，打开后直接进入账号池。控制台只接受本次启动的应用会话，无需邮箱或密码。菜单栏只显示图标，点击即可打开控制台或退出。数据目录可从窗口顶部的 SubRelay 菜单打开。
 
@@ -8,6 +8,8 @@
 
 ## 控制台
 
+- 点击侧栏或用上下方向键切换页面。点击时，Liquid Glass 选中标记会在页面之间滑动。开启「减少动态效果」后直接切换。
+- 账号池会根据可用宽度调整搜索框和操作按钮的位置，空间不足时按钮整组换行。
 - 按下或拖动调度开关，松手时提交。也可用 Tab 聚焦后按空格。保存期间同一账号无法重复提交，保存失败会恢复原状态。
 - 搜索框旁的「筛选」可展开更多条件。没有匹配项时，点击「清空筛选」可恢复全部账号。
 - 地址按钮在复制成功时显示对勾。使用记录中可以点击或用方向键切换请求与错误记录。
@@ -46,7 +48,7 @@
 (cd frontend && pnpm install --frozen-lockfile)
 npm --prefix glass ci
 bash desktop/mac/build.sh
-(cd work/release-12 && shasum -a 256 -c SubRelay-0.3.0-macOS-arm64.dmg.sha256)
+(cd work/release-13 && shasum -a 256 -c SubRelay-0.3.1-macOS-arm64.dmg.sha256)
 ```
 
 控制台与官网共用 [Liquid Glass 控件及构建脚本](../../glass/README.md)。生成桌面安装包时请运行完整的构建脚本，确保在 Go 嵌入资源前装入控件和样式。
