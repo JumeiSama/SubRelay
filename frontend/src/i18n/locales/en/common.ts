@@ -172,12 +172,17 @@ export default {
 
   // Navigation
   nav: {
+    manageSection: 'Manage',
+    statsSection: 'Statistics',
+    appearance: 'Appearance',
+    followSystem: 'Use system setting',
     poolDescription: 'Route requests by account group and priority',
     groupDescription: 'Assign accounts and API keys to the same group',
     limitedKey: 'Remove spending limits',
     accountPool: 'Account pool',
     localGateway: 'Local gateway',
     lan: 'LAN',
+    lanOff: 'LAN off',
     lanOn: 'LAN on',
     lanTitle: 'Local network access',
     lanAllow: 'Allow LAN connections',

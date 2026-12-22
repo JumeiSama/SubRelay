@@ -40,13 +40,15 @@
 
     <!-- Navigation -->
     <nav ref="sidebarNavRef" class="sidebar-nav scrollbar-hide">
+      <span v-if="isDesktop && !sidebarCollapsed" class="desktop-section">{{ t('nav.manageSection') }}</span>
       <RelayControl
         v-if="isDesktop"
         kind="navigation"
-        size="lg"
+        size="md"
         :label="siteName"
         :value="route.path"
         :options="desktopNavItems"
+        :data-statistics="t('nav.statsSection')"
         :collapsed="sidebarCollapsed"
         @select="navigateDesktop"
       />
@@ -166,25 +168,13 @@
       </template>
     </nav>
 
-    <!-- 与官网共用流线意象。固定在导航下面，不截获点击，也不参与滚动。 -->
-    <svg v-if="isDesktop && !sidebarCollapsed" class="rail-art" aria-hidden="true" viewBox="0 0 200 270" fill="none">
-      <defs>
-        <linearGradient id="rail-wave" x1="0" y1="0" x2="1" y2="0.6">
-          <stop stop-color="#5177ff" stop-opacity=".08" />
-          <stop offset=".56" stop-color="#6f62fa" stop-opacity=".32" />
-          <stop offset="1" stop-color="#1abfee" stop-opacity=".18" />
-        </linearGradient>
-      </defs>
-      <path fill="url(#rail-wave)" d="M0 30C64 30 110 217 200 86V174C80 225 54 59 0 140Z" />
-      <path fill="url(#rail-wave)" d="M0 150C92 224 117 22 200 55V149C124 74 78 265 0 185Z" />
-      <path v-for="n in 12" :key="n" stroke="url(#rail-wave)" stroke-width=".7"
-        :d="`M0 ${90+n*5} C80 ${210-n*5} 124 ${10+n*7} 200 ${50+n*7}`" />
-    </svg>
-    <!-- Bottom Section -->
+    <!-- 网关跨路由保留同一个组件，复制地址或刷新局域网状态不会随切页重新初始化。 -->
     <div class="mt-auto border-t border-gray-100 p-3 dark:border-dark-800">
-      <div v-if="isDesktop && !sidebarCollapsed" class="relay-local">
-        <span aria-hidden="true"></span>{{ t('nav.localGateway') }}
-        <code>{{ gatewayHost }}</code>
+      <div v-if="isDesktop" class="relay-local">
+        <strong v-if="!sidebarCollapsed">{{ t('nav.localGateway') }}</strong>
+        <RelayControl kind="copy" :label="sidebarCollapsed ? '' : gatewayHost" :copied="copied"
+          :title="t('nav.copyGateway') + ' · ' + gatewayURL" :press="async () => { await copyToClipboard(gatewayURL) }" />
+        <DesktopLAN />
       </div>
       <!-- Theme Toggle -->
       <button
@@ -203,6 +193,7 @@
 
       <!-- Collapse Button -->
       <button
+        v-if="!isDesktop"
         @click="toggleSidebar"
         class="sidebar-link w-full"
         :class="{ 'sidebar-link-collapsed': sidebarCollapsed }"
@@ -227,11 +218,14 @@
 
 <script setup lang="ts">
 import { isDesktop } from '@/desktop'
+import { useMediaQuery } from '@vueuse/core'
 import { computed, h, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useAdminSettingsStore, useAppStore, useAuthStore, useOnboardingStore } from '@/stores'
 import RelayControl from '@/components/common/RelayControl.vue'
+import DesktopLAN from './DesktopLAN.vue'
+import { useClipboard } from '@/composables/useClipboard'
 import VersionBadge from '@/components/common/VersionBadge.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { sanitizeSvg } from '@/utils/sanitize'
@@ -286,8 +280,19 @@ const onboardingStore = useOnboardingStore()
 const adminSettingsStore = useAdminSettingsStore()
 const { canUseBatchImage, refreshBatchImageAccess } = useBatchImageAccess()
 
-const sidebarCollapsed = computed(() => appStore.sidebarCollapsed)
 const mobileOpen = computed(() => appStore.mobileOpen)
+// 窄窗口保留图标栏，展开时仅覆盖内容。拖回宽窗口后恢复原先的收起偏好。
+const narrow = useMediaQuery('(max-width: 1023px)')
+const sidebarCollapsed = computed(() =>
+  isDesktop && narrow.value ? !mobileOpen.value : appStore.sidebarCollapsed
+)
+if (isDesktop) {
+  appStore.setSidebarCollapsed(localStorage.getItem('subrelay.sidebar') === 'collapsed')
+  watch(() => appStore.sidebarCollapsed, value => {
+    localStorage.setItem('subrelay.sidebar', value ? 'collapsed' : 'open')
+  })
+  watch(narrow, () => appStore.setMobileOpen(false))
+}
 const isAdmin = computed(() => authStore.isAdmin)
 const sidebarNavRef = ref<HTMLElement | null>(null)
 const isDark = ref(document.documentElement.classList.contains('dark'))
@@ -303,7 +308,10 @@ const groupExpandOverrides = ref<Map<string, boolean>>(new Map())
 // Site settings from appStore (cached, no flicker)
 const siteName = computed(() => appStore.siteName)
 const siteLogo = computed(() => sanitizeUrl(appStore.siteLogo || '', { allowRelative: true, allowDataUrl: true }))
+// 服务端口会在启动时顺延，始终复制当前窗口对应的 OpenAI 兼容地址。
 const gatewayHost = window.location.host
+const gatewayURL = window.location.origin + '/v1'
+const { copyToClipboard, copied } = useClipboard()
 const siteVersion = computed(() => appStore.siteVersion)
 const settingsLoaded = computed(() => appStore.publicSettingsLoaded)
 
@@ -996,10 +1004,10 @@ function handleGroupClick(item: NavItem) {
 
 // Initialize theme
 const savedTheme = isDesktop ? null : localStorage.getItem('theme')
-if (
+if (!isDesktop && (
   savedTheme === 'dark' ||
   (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)
-) {
+)) {
   isDark.value = true
   document.documentElement.classList.add('dark')
 }

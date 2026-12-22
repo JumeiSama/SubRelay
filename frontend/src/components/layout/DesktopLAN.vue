@@ -1,8 +1,11 @@
 <template>
   <button type="button" class="lan-button" :class="{ sharing: state?.active }"
     :title="t('nav.lanTitle')" aria-haspopup="dialog" :aria-expanded="open" @click="show">
-    <span class="lan-dot" aria-hidden="true" />
-    {{ t(state?.active ? 'nav.lanOn' : 'nav.lan') }}
+    <svg class="lan-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+      <rect x="8" y="2" width="8" height="6" rx="1.5"/><rect x="2" y="16" width="7" height="6" rx="1.5"/>
+      <rect x="15" y="16" width="7" height="6" rx="1.5"/><path d="M12 8v4M5.5 16v-4h13v4"/>
+    </svg>
+    {{ t(!state || error ? 'nav.lan' : state.active ? 'nav.lanOn' : 'nav.lanOff') }}
     <span v-if="ip" class="lan-ip">{{ ip }}</span>
   </button>
 
@@ -164,7 +167,7 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 .lan-ip { font-variant-numeric: tabular-nums }
-.lan-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor }
+.lan-icon { width: 14px; height: 14px; flex: none }
 .lan-button:hover, .lan-button.sharing { color: var(--accent); background: var(--tint) }
 .lan-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
 .lan-settings { display: grid; gap: 16px; color: var(--ink) }

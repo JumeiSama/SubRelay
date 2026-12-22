@@ -478,6 +478,8 @@
 </template>
 
 <script setup lang="ts">
+import { isDesktop } from '@/desktop'
+import { desktopDark } from '@/desktopAppearance'
 import { ref, watch, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
@@ -527,7 +529,8 @@ const stats = ref<AccountUsageStatsResponse | null>(null)
 
 // Dark mode detection
 const isDarkMode = computed(() => {
-  return document.documentElement.classList.contains('dark')
+  // Canvas 配色需要响应式依赖，切换外观时重新计算刻度与图例颜色。
+  return isDesktop ? desktopDark.value : document.documentElement.classList.contains('dark')
 })
 
 // Chart colors

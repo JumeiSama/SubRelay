@@ -1,35 +1,38 @@
 <template>
   <!-- Mac 用同一组插槽重排字段，保留现有的权限、选择、虚拟滚动和服务端排序逻辑。 -->
   <div v-if="records" ref="tableWrapperRef" class="table-wrapper mac-records" :data-layout="desktopLayout">
-    <div class="record-toolbar" v-if="$slots['header-select'] || $slots['record-tools'] || sortOptions.length">
+    <div class="record-toolbar" :class="{ 'record-heading': !!$slots['record-heading'] }" v-if="$slots['header-select'] || $slots['record-tools'] || sortOptions.length">
       <label v-if="$slots['header-select'] && !$slots['record-heading']" class="record-select">
         <slot name="header-select" />{{ t('common.selectAll') }}
       </label>
       <slot name="record-tools" />
-      <button v-if="$slots['record-heading'] && visibleRowKeys.length && canExpand" type="button"
-        class="record-expand-page" @click="togglePage">
-        {{ t(pageExpanded ? 'admin.accounts.collapsePage' : 'admin.accounts.expandPage') }}
-      </button>
-      <div class="record-sort" v-if="sortOptions.length">
-        <label>
-          {{ t('common.recordSort') }}
-          <select :value="sortKey" @change="handleSort(($event.target as HTMLSelectElement).value)">
-            <option disabled value="">{{ t('common.recordDefault') }}</option>
-            <option v-for="field in sortOptions" :key="field.key" :value="field.key">{{ field.label }}</option>
-          </select>
-        </label>
-        <button v-if="sortKey" type="button" @click="handleSort(sortKey)"
-          :title="t(sortOrder === 'asc' ? 'common.recordAscending' : 'common.recordDescending')"
-          :aria-label="t(sortOrder === 'asc' ? 'common.recordDescending' : 'common.recordAscending')">
-          {{ sortOrder === 'asc' ? '↑' : '↓' }}
+      <label v-if="$slots['record-heading']" class="record-select" :title="t('common.selectAll')">
+        <slot name="header-select" /><span class="sr-only">{{ t('common.selectAll') }}</span>
+      </label>
+      <div :class="$slots['record-heading'] ? 'pool-heading-actions' : 'contents'">
+        <span v-if="$slots['record-heading'] && !sortOptions.length">{{ t('admin.accounts.poolAccount') }}</span>
+        <div class="record-sort" v-if="sortOptions.length">
+          <label>
+            <span :class="{ 'sr-only': $slots['record-heading'] }">{{ t('common.recordSort') }}</span>
+            <select :aria-label="t('common.recordSort')" :title="t('common.recordSort')" :value="sortKey" @change="handleSort(($event.target as HTMLSelectElement).value)">
+              <option disabled value="">{{ t('common.recordDefault') }}</option>
+              <option v-for="field in sortOptions" :key="field.key" :value="field.key">{{ $slots['record-heading'] && field.key === 'name' ? t('admin.accounts.poolAccount') : field.label }}</option>
+            </select>
+          </label>
+          <button v-if="sortKey" type="button" @click="handleSort(sortKey)"
+            :title="t(sortOrder === 'asc' ? 'common.recordAscending' : 'common.recordDescending')"
+            :aria-label="t(sortOrder === 'asc' ? 'common.recordDescending' : 'common.recordAscending')">
+            {{ sortOrder === 'asc' ? '↑' : '↓' }}
+          </button>
+        </div>
+        <button v-if="$slots['record-heading'] && visibleRowKeys.length && canExpand" type="button"
+          class="record-expand-page" :aria-expanded="pageExpanded" @click="togglePage"
+          :title="t(pageExpanded ? 'admin.accounts.collapsePage' : 'admin.accounts.expandPage')">
+          <Icon :name="pageExpanded ? 'chevronUp' : 'chevronDown'" size="sm" />
+          <span class="sr-only">{{ t(pageExpanded ? 'admin.accounts.collapsePage' : 'admin.accounts.expandPage') }}</span>
         </button>
       </div>
-      <div v-if="$slots['record-heading']" class="record-heading">
-        <label class="record-select" :title="t('common.selectAll')">
-          <slot name="header-select" /><span class="sr-only">{{ t('common.selectAll') }}</span>
-        </label>
-        <slot name="record-heading" />
-      </div>
+      <slot name="record-heading" />
     </div>
     <p v-if="loading" role="status" class="record-empty">{{ t('common.loading') }}</p>
     <div v-else-if="!sortedData.length" class="record-empty">
@@ -917,6 +920,11 @@ const measureElement = (el: any) => {
     rowVirtualizer.value.measureElement(el as Element)
   }
 }
+
+// 切换行距后，离屏行的旧高度也已失效。仅清理尺寸缓存，保留选中行、展开项与焦点。
+watch(() => props.estimateRowHeight, () => {
+  if (shouldVirtualize.value) rowVirtualizer.value.measure()
+}, { flush: 'post' })
 
 type RowIdentityToken = string | number | object | symbol
 

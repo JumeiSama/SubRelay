@@ -4,6 +4,7 @@
 </template>
 
 <script setup lang="ts">
+import { desktopDark } from '@/desktopAppearance'
 import { onBeforeUnmount, onMounted, ref, watchEffect } from 'vue'
 
 const props = withDefaults(defineProps<{
@@ -43,6 +44,8 @@ onMounted(() => {
   // 解构读取每个 prop，Vue 会在语言、禁用状态和选中值变化时同步刷新控件。
   watchEffect(() => control?.update({
     ...props,
+    // 只让滑动开关订阅主题变化，避免重建其它控件并中断手势。
+    theme: props.kind === 'switch' ? (desktopDark.value ? 'dark' : 'light') : undefined,
     change: (next: boolean | string) => {
       if (typeof next === 'boolean') emit('toggle', next)
       else emit('select', next)

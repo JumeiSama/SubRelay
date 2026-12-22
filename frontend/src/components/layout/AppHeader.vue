@@ -25,10 +25,8 @@
       <div class="flex min-w-0 items-center gap-1 sm:gap-3">
         <!-- Announcement Bell -->
         <AnnouncementBell v-if="user && !isDesktop" />
-        <RelayControl v-if="isDesktop" kind="copy" :label="gatewayURL" :copied="copied"
-          :title="t('nav.copyGateway')" :press="async () => { await copyToClipboard(gatewayURL) }" />
-
-        <DesktopLAN v-if="isDesktop" />
+        <!-- 账号页把原操作组件挂到此处，菜单、倒计时和业务回调仍由账号页持有。 -->
+        <div v-if="isDesktop" id="desktop-actions"></div>
 
         <!-- Docs Link -->
         <a
@@ -56,6 +54,23 @@
 
         <!-- Language Switcher -->
         <LocaleSwitcher />
+        <div v-if="isDesktop" class="desktop-appearance">
+          <button class="hidden lg:grid" type="button" :aria-expanded="!appStore.sidebarCollapsed"
+            :title="t(appStore.sidebarCollapsed ? 'nav.expand' : 'nav.collapse')"
+            :aria-label="t(appStore.sidebarCollapsed ? 'nav.expand' : 'nav.collapse')" @click="appStore.toggleSidebar()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+              <rect x="3" y="3" width="18" height="18" rx="3"/><path d="M10 3v18"/>
+            </svg>
+          </button>
+          <label :title="t('nav.appearance')">
+            <Icon :name="desktopDark ? 'sun' : 'moon'" size="md" />
+            <select :value="desktopAppearance" :aria-label="t('nav.appearance')" @change="chooseAppearance">
+              <option value="system">{{ t('nav.followSystem') }}</option>
+              <option value="light">{{ t('nav.lightMode') }}</option>
+              <option value="dark">{{ t('nav.darkMode') }}</option>
+            </select>
+          </label>
+        </div>
 
         <!-- Subscription Progress (for users with active subscriptions; not mounted at all when the feature is off) -->
         <SubscriptionProgressMini v-if="!isDesktop && user && subscriptionFeatureEnabled" />
@@ -256,9 +271,7 @@
 </template>
 
 <script setup lang="ts">
-import DesktopLAN from './DesktopLAN.vue'
-import RelayControl from '@/components/common/RelayControl.vue'
-import { useClipboard } from '@/composables/useClipboard'
+import { chooseAppearance, desktopAppearance, desktopDark } from '@/desktopAppearance'
 import { isDesktop } from '@/desktop'
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
@@ -283,9 +296,6 @@ const adminSettingsStore = useAdminSettingsStore()
 const onboardingStore = useOnboardingStore()
 
 const user = computed(() => authStore.user)
-// 服务端口会在启动时顺延，始终复制当前窗口对应的 OpenAI 兼容地址。
-const gatewayURL = window.location.origin + '/v1'
-const { copyToClipboard, copied } = useClipboard()
 const dropdownOpen = ref(false)
 const dropdownRef = ref<HTMLElement | null>(null)
 const contactInfo = computed(() => appStore.contactInfo)

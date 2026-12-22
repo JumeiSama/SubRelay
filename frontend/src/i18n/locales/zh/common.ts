@@ -172,12 +172,17 @@ export default {
 
   // Navigation
   nav: {
+    manageSection: '管理',
+    statsSection: '统计',
+    appearance: '界面外观',
+    followSystem: '跟随系统',
     poolDescription: '添加上游账号，按分组和优先级调度请求',
     groupDescription: '将账号和 API 密钥分配到同一分组',
     limitedKey: '需移除消费限额',
     accountPool: '账号池',
     localGateway: '本地网关',
     lan: '局域网',
+    lanOff: '局域网已关闭',
     lanOn: '共享中',
     lanTitle: '局域网访问',
     lanAllow: '允许局域网连接',

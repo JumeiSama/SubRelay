@@ -3,6 +3,15 @@
     <TablePageLayout>
       <template #filters>
         <div class="account-tools flex flex-wrap-reverse items-start justify-between gap-3">
+          <!-- 快捷筛选与高级筛选共用服务端状态和分页。只展示当前条件的真实总数，
+               不把当前页中几条账号的数量当作全部账号数。 -->
+          <div v-if="isDesktop" class="pool-tabs" role="group" :aria-label="t('admin.accounts.columns.status')">
+            <button v-for="tab in poolTabs" :key="tab.value" type="button"
+              :aria-pressed="(params.status || '') === tab.value" @click="setPoolStatus(tab.value)">
+              {{ tab.label }}
+              <span v-if="!loading && (params.status || '') === tab.value">{{ pagination.total }}</span>
+            </button>
+          </div>
           <AccountTableFilters class="account-filters"
             v-model:searchQuery="params.search"
             :filters="params"
@@ -11,6 +20,14 @@
             @change="debouncedReload"
             @update:searchQuery="debouncedReload"
           />
+          <button v-if="isDesktop" type="button" class="density-control" :aria-pressed="compactRows"
+            :title="t('admin.accounts.compactRows')" :aria-label="t('admin.accounts.compactRows')" @click="toggleDensity">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="16" rx="3"/><path :d="compactRows ? 'M3 8h18M3 12h18M3 16h18' : 'M3 9h18M3 15h18'"/>
+            </svg>
+          </button>
+          <!-- 延迟到同一轮渲染结束再定位页头。服务器版保持原来的按钮顺序和位置。 -->
+          <Teleport defer to="#desktop-actions" :disabled="!isDesktop">
           <AccountTableActions class="account-commands"
             :loading="loading"
             @refresh="handleManualRefresh"
@@ -25,10 +42,11 @@
                     showAccountToolsDropdown = false
                   "
                   class="btn btn-secondary px-2 md:px-3"
-                  :title="t('admin.accounts.autoRefresh')"
+                  :title="t('admin.accounts.autoRefresh')" :aria-label="t('admin.accounts.autoRefresh')"
+                  :aria-expanded="showAutoRefreshDropdown"
                 >
-                  <Icon name="refresh" size="sm" :class="[autoRefreshEnabled ? 'animate-spin' : '']" />
-                  <span class="hidden md:inline">
+                  <Icon :name="isDesktop ? 'clock' : 'refresh'" size="sm" :class="[autoRefreshEnabled ? 'animate-spin' : '']" />
+                  <span v-if="!isDesktop || autoRefreshEnabled" class="hidden md:inline">
                     {{
                       autoRefreshEnabled
                         ? t('admin.accounts.autoRefreshCountdown', { seconds: autoRefreshDisplay })
@@ -68,12 +86,12 @@
                   ref="accountToolsTriggerRef"
                   @click="toggleAccountToolsDropdown"
                   class="btn btn-secondary px-2 md:px-3"
-                  :title="t('admin.accounts.moreActions')"
+                  :title="t('admin.accounts.moreActions')" :aria-label="t('admin.accounts.moreActions')"
                   :aria-expanded="showAccountToolsDropdown"
                 >
                   <Icon name="more" size="sm" class="md:mr-1.5" />
-                  <span class="hidden md:inline">{{ t('admin.accounts.moreActions') }}</span>
-                  <Icon name="chevronDown" size="xs" class="ml-1 hidden md:inline" />
+                  <span v-if="!isDesktop" class="hidden md:inline">{{ t('admin.accounts.moreActions') }}</span>
+                  <Icon v-if="!isDesktop" name="chevronDown" size="xs" class="ml-1 hidden md:inline" />
                 </button>
                 <Teleport to="body">
                   <div
@@ -160,6 +178,7 @@
               </div>
             </template>
           </AccountTableActions>
+          </Teleport>
         </div>
         <div
           v-if="hasPendingListSync"
@@ -204,29 +223,21 @@
           default-sort-key="name"
           default-sort-order="asc"
           :sort-storage-key="ACCOUNT_SORT_STORAGE_KEY"
-          :estimate-row-height="isDesktop ? 89 : 156"
+          :estimate-row-height="isDesktop ? (compactRows ? 60 : 72) : 156"
+          :class="{ 'compact-pool': isDesktop && compactRows, 'timed-pool': isDesktop && timedPool }"
           :overscan="5"
           :virtualize-threshold="50"
         >
-          <!-- 快捷筛选与高级筛选共用服务端状态和分页。只展示当前条件的真实总数，
-               不把当前页中几条账号的数量当作全部账号数。 -->
-          <template v-if="isDesktop" #record-tools>
-            <div class="pool-tabs" role="group" :aria-label="t('admin.accounts.columns.status')">
-              <button v-for="tab in poolTabs" :key="tab.value" type="button"
-                :aria-pressed="(params.status || '') === tab.value" @click="setPoolStatus(tab.value)">
-                {{ tab.label }}
-                <span v-if="!loading && (params.status || '') === tab.value">{{ pagination.total }}</span>
-              </button>
-            </div>
-          </template>
           <template v-if="isDesktop" #record-heading>
-            <span>{{ t('admin.accounts.poolAccount') }}</span>
-            <span>{{ isColumnVisible('status') ? t('admin.accounts.columns.status') : '' }}</span>
-            <span class="inline-flex items-center gap-1">
+            <span>{{ statusHeading }}</span>
+            <span class="pool-windows-title" :class="{ split: timedPool }">
               <template v-if="isColumnVisible('usage')">
-                {{ t('admin.accounts.poolUsage') }}
+                <template v-if="timedPool">
+                  <span>{{ t('admin.accounts.poolShortWindow') }}</span>
+                  <span>{{ t('admin.accounts.poolLongWindow') }}</span>
+                </template>
+                <span v-else>{{ t('admin.accounts.poolUsage') }} / {{ t('admin.accounts.poolResetIn') }}</span>
                 <HelpTooltip :content="t('admin.accounts.usageWindowsHint')" width-class="w-72" />
-                <span class="ml-auto">{{ t('admin.accounts.poolResetIn') }}</span>
               </template>
             </span>
             <span class="text-center">{{ isColumnVisible('schedulable') ? t('admin.accounts.columns.schedulable') : '' }}</span>
@@ -1451,6 +1462,24 @@ const saveAccountFilterValues = () => {
   } catch {
     // Filtering must remain available when browser storage is unavailable.
   }
+}
+
+// 只在整页都是标准时段账号时共享列标题。混合列表逐条保留窗口名，
+// 避免把 Gemini、按模型或按金额计费的额度误读为 5 小时 / 7 天用量。
+const timedPool = computed(() => accounts.value.length > 0 && accounts.value.every(row =>
+  (row.platform === 'openai' && row.type === 'oauth') ||
+  (row.platform === 'anthropic' && (row.type === 'oauth' || row.type === 'setup-token'))
+))
+const statusHeading = computed(() => {
+  const status = isColumnVisible('status')
+  if (!isColumnVisible('capacity')) return status ? t('admin.accounts.columns.status') : ''
+  return t(status ? 'admin.accounts.poolStatusCapacity' : 'admin.accounts.poolConcurrency')
+})
+const densityKey = 'subrelay.accounts.compact'
+const compactRows = ref(isDesktop && localStorage.getItem(densityKey) === 'true')
+function toggleDensity() {
+  compactRows.value = !compactRows.value
+  localStorage.setItem(densityKey, String(compactRows.value))
 }
 
 const poolTabs = computed(() => [

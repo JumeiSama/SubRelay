@@ -4,6 +4,7 @@ import App from './App.vue'
 import router from './router'
 import i18n, { initI18n } from './i18n'
 import { isDesktop } from '@/desktop'
+import { initDesktopAppearance } from '@/desktopAppearance'
 import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
 import { updateFavicon } from '@/utils/branding'
@@ -26,15 +27,7 @@ function initIOSViewportZoomFix() {
 }
 
 function initThemeClass() {
-  // 本机窗口由应用生命周期统一跟随系统，路由切换不会重复添加监听器。
-  // 保留旧主题偏好供服务器页面使用，桌面端不再额外保存一份外观状态。
-  if (isDesktop) {
-    const system = window.matchMedia('(prefers-color-scheme: dark)')
-    const sync = () => document.documentElement.classList.toggle('dark', system.matches)
-    sync()
-    system.addEventListener('change', sync)
-    return
-  }
+  if (isDesktop) return initDesktopAppearance()
   const savedTheme = localStorage.getItem('theme')
   const shouldUseDark =
     savedTheme === 'dark' ||

@@ -2,7 +2,15 @@
 
 SubRelay 是基于 Sub2API 的 Mac 本地账号池。用独立窗口管理上游账号，把同一组账号接到一个本机 API 地址。内置 PostgreSQL、Redis 和 Mihomo，无需 Docker。
 
-**[下载 Mac ARM64 版](https://github.com/JumeiSama/SubRelay/releases/download/subrelay-mac-0.3.8/SubRelay-0.3.8-macOS-arm64.dmg)** · [项目官网](https://subrelay.luxsylva.tech/) · [安装与升级](desktop/mac/README.md) · [版本记录](https://github.com/JumeiSama/SubRelay/releases)
+**[下载 Mac ARM64 版](https://github.com/JumeiSama/SubRelay/releases/download/subrelay-mac-0.3.9/SubRelay-0.3.9-macOS-arm64.dmg)** · [项目官网](https://subrelay.luxsylva.tech/) · [安装与升级](desktop/mac/README.md) · [版本记录](https://github.com/JumeiSama/SubRelay/releases)
+
+## 0.3.9 · 浅深色控制台与账号池
+
+账号池把 5 小时和 7 天的用量、重置倒计时分成两列。并发仍在状态正下方。点击「筛选」旁的行距按钮可切换紧凑显示，点击账号行可展开详情。
+
+控制台默认跟随系统。点击右上角的外观图标可固定为浅色或深色。展开侧栏后，在左下角复制本地网关地址或管理局域网共享。
+
+[查看 0.3.9 更新说明](https://github.com/JumeiSama/SubRelay/releases/tag/subrelay-mac-0.3.9) · [下载 SHA-256 校验文件](https://github.com/JumeiSama/SubRelay/releases/download/subrelay-mac-0.3.9/SubRelay-0.3.9-macOS-arm64.dmg.sha256)
 
 ## 0.3.8 · 重启代理内核与自动恢复
 
@@ -64,7 +72,7 @@ SubRelay 是基于 Sub2API 的 Mac 本地账号池。用独立窗口管理上游
 
 1. 打开 SubRelay 直接进入账号池，无需登录。请参阅[上游项目的合规声明](docs/legal/admin-compliance.zh.md)。
 2. 在「账号池」添加有权使用的上游账号，选择对应平台的分组。同组可以添加多个账号，按需调整优先级、并发和代理。
-3. 在「API 密钥」为同一分组创建密钥。点击窗口顶部的地址复制到兼容客户端，例如 `http://127.0.0.1:8080/v1`。端口被占用时以窗口显示为准。
+3. 在「API 密钥」为同一分组创建密钥。点击侧栏底部「本地网关」下的地址，复制到兼容客户端，例如 `http://127.0.0.1:8080/v1`。端口被占用时以窗口显示为准。
 
 关闭窗口后网关继续运行。点击 Dock 图标或按 ⌘0 唤回，按 ⌘Q 停止服务。桌面控制台仅在应用内使用，移除了用户注册、充值支付、套餐、卡密和推广入口。保留请求记录与 Token 统计，上游服务仍可能收费。
 

@@ -9,6 +9,7 @@ type Control = {
   value?: string | boolean
   options?: { value: string, label: string, icon?: string }[]
   collapsed?: boolean
+  theme?: 'dark' | 'light'
   disabled?: boolean
   copied?: boolean
   title?: string
@@ -38,7 +39,7 @@ function Glyph({ name }: { name: string }) {
 function ControlView(p: Control) {
   if (p.kind === 'switch') {
     return <Switch size={p.size} label={p.label} checked={!!p.value} disabled={p.disabled}
-      color="#3862ed" onChange={next => { if (next !== p.value) p.change(next) }} />
+      theme={p.theme} color="#4958e3" onChange={next => { if (next !== p.value) p.change(next) }} />
   }
   if (p.kind === 'navigation') {
     // 收起时只隐藏文案，保留选项的键值和读屏名称，避免打断键盘焦点和镜片动画。
