@@ -22,15 +22,15 @@
   "description": "在 Apple 芯片 Mac 上管理 GPT、Claude 和 Gemini 账号与 API 密钥，查看 Token 用量。可按需向同一局域网的设备共享 API。内置 Mihomo，支持 Clash YAML 订阅和固定代理出口，无需 Docker。",
   "operatingSystem": "macOS 13+ (Apple Silicon)",
   "applicationCategory": "DeveloperApplication",
-  "softwareVersion": "0.3.9",
-  "downloadUrl": "https://github.com/JumeiSama/SubRelay/releases/download/subrelay-mac-0.3.9/SubRelay-0.3.9-macOS-arm64.dmg",
+  "softwareVersion": "0.3.10",
+  "downloadUrl": "https://github.com/JumeiSama/SubRelay/releases/download/subrelay-mac-0.3.10/SubRelay-0.3.10-macOS-arm64.dmg",
   "sameAs": "https://github.com/JumeiSama/SubRelay"
 }
 </script>
-<meta property="og:image" content="https://subrelay.luxsylva.tech/console-light.png?v=0.3.9">
+<meta property="og:image" content="https://subrelay.luxsylva.tech/console-light.png?v=0.3.10">
 <link rel="icon" href="subrelay.svg">
-<link rel="stylesheet" href="site.css?v=0.3.9">
-<script type="module" src="site.js?v=0.3.9"></script>
+<link rel="stylesheet" href="site.css?v=0.3.10">
+<script type="module" src="site.js?v=0.3.10"></script>
 </head>
 <body>
 <div class="sky">
@@ -43,11 +43,11 @@
 </header>
 <main class="wrap hero">
   <div class="copy">
-    <a class="version" href="https://github.com/JumeiSama/SubRelay/releases/tag/subrelay-mac-0.3.9"><i></i>SubRelay 0.3.9 <span>查看更新</span> ↗</a>
+    <a class="version" href="https://github.com/JumeiSama/SubRelay/releases/tag/subrelay-mac-0.3.10"><i></i>SubRelay 0.3.10 <span>查看更新</span> ↗</a>
     <h1>一个本地网关，<br><em>连接多个模型。</em></h1>
     <p>在 Mac 上管理 GPT、Claude 和 Gemini 账号。为每个应用分配独立密钥，也可以让局域网里的手机和电脑共用网关。</p>
     <div class="actions">
-      <span id="download"><a class="static-link" href="https://github.com/JumeiSama/SubRelay/releases/download/subrelay-mac-0.3.9/SubRelay-0.3.9-macOS-arm64.dmg">下载 Mac 版 ↓</a></span>
+      <span id="download"><a class="static-link" href="https://github.com/JumeiSama/SubRelay/releases/download/subrelay-mac-0.3.10/SubRelay-0.3.10-macOS-arm64.dmg">下载 Mac 版 ↓</a></span>
       <a href="#start">如何接入 <span aria-hidden="true">→</span></a>
     </div>
     <small>Apple 芯片 · macOS 13 及以上 · 无需 Docker</small>
@@ -71,14 +71,14 @@
 
 <section id="desktop" class="wrap section">
   <div class="line title">
-    <div><span class="eyebrow">Mac 控制台 · 0.3.9</span><h2>并排查看 5 小时和 7 天用量</h2></div>
+    <div><span class="eyebrow">Mac 控制台 · 0.3.10</span><h2>并排查看 5 小时和 7 天用量</h2></div>
     <span id="mode"></span>
   </div>
   <figure>
-    <a id="full" href="console-light.png?v=0.3.9">
-      <img id="shot" src="console-light.png?v=0.3.9" width="1320" height="850" loading="lazy" alt="SubRelay 控制台，模拟账号展示状态、并发、5 小时和 7 天用量、重置时间及调度开关">
+    <a id="full" href="console-light.png?v=0.3.10">
+      <img id="shot" src="console-light.png?v=0.3.10" width="1320" height="850" loading="lazy" alt="SubRelay 控制台，模拟账号展示状态、并发、5 小时和 7 天用量、重置时间及调度开关">
     </a>
-    <figcaption>控制台默认跟随系统，也可在右上角选择浅色或深色。截图使用模拟数据，点击可查看原图。</figcaption>
+    <figcaption>侧栏显示当前版本和更新入口。展开账号详情，可查看绑定代理和上次检测的出口 IP。截图使用模拟数据，点击可查看原图。</figcaption>
   </figure>
   <div class="features">
     <article><h3>查看并发与调度</h3><p>状态下方显示当前并发和上限。切换到紧凑行距，一屏能看到更多账号。点按或拖动开关可调整调度。</p></article>
@@ -112,10 +112,10 @@
     <h2 id="lan-title">从手机或另一台电脑接入</h2>
     <p>展开侧栏，在左下角查看局域网 IP。点击局域网图标可选择网卡、复制 IP。打开「允许局域网连接」后，点击「共享中」可复制完整 API 地址。将地址和 API 密钥填入同一子网的设备。</p>
     <p>共享默认关闭，退出应用后自动停止。管理控制台仅限本机访问。HTTP 会明文传输密钥和请求内容，请只在可信网络中开启。</p>
-    <a class="text-link" href="https://github.com/JumeiSama/SubRelay/blob/subrelay-mac-0.3.9/desktop/mac/README.md#局域网访问">查看连接与排查说明 ↗</a>
+    <a class="text-link" href="https://github.com/JumeiSama/SubRelay/blob/subrelay-mac-0.3.10/desktop/mac/README.md#局域网访问">查看连接与排查说明 ↗</a>
   </div>
   <figure>
-    <a href="lan.png?v=0.3.9"><img src="lan.png?v=0.3.9" width="448" height="370" loading="lazy" alt="SubRelay 局域网访问弹窗，分别复制局域网 IP 和完整 API 地址"></a>
+    <a href="lan.png?v=0.3.10"><img src="lan.png?v=0.3.10" width="448" height="370" loading="lazy" alt="SubRelay 局域网访问弹窗，分别复制局域网 IP 和完整 API 地址"></a>
     <figcaption>图中为示例地址，请使用自己 Mac 上显示的地址。</figcaption>
   </figure>
 </section>
@@ -126,13 +126,13 @@
     <article><h3>选择节点</h3><p>按名称和状态筛选，跨搜索保留勾选。点击「批量启用」或「批量停用」，每批最多重启一次内核。</p></article>
     <article><h3>绑定账号</h3><p>在账号设置选择 M · 开头的代理并保存。批量停用会跳过仍被账号或备用代理引用的节点。</p></article>
   </div>
-  <p>在「IP管理」可以重启 Mihomo，保留端口与账号绑定。内核退出、入口持续无响应或电脑唤醒后，应用会尝试自动恢复。若多个节点共用同一主机且连接超时，请更换服务器测试。</p>
+  <p>刷新订阅时，生效线路没有变化就保留当前连接。启动时遇到端口冲突，只阻断冲突线路，端口释放后自动尝试恢复。在「IP管理」可查看入口应答、上游连通时间、受影响账号数和重启记录。变更线路或重启内核会中断现有连接。</p>
   <div class="end line">
-    <div><h3>SubRelay 0.3.9 · Apple Silicon</h3>
-      <p>首次安装后，点「SubRelay」菜单中的「检查更新…」即可获取新版本。需自备上游账号或密钥。应用为临时签名，未经 Apple 公证。</p>
-      <a class="text-link" href="https://github.com/JumeiSama/SubRelay/releases/download/subrelay-mac-0.3.9/SubRelay-0.3.9-macOS-arm64.dmg.sha256">SHA-256 校验文件 ↓</a> · <a class="text-link" href="https://github.com/JumeiSama/SubRelay/releases">版本记录 ↗</a>
+    <div><h3>SubRelay 0.3.10 · Apple Silicon</h3>
+      <p>点击侧栏「检查更新」即可获取新版本。菜单栏图标可查看构建号、网关状态和异常节点数。需自备上游账号或密钥。应用为临时签名，未经 Apple 公证。</p>
+      <a class="text-link" href="https://github.com/JumeiSama/SubRelay/releases/download/subrelay-mac-0.3.10/SubRelay-0.3.10-macOS-arm64.dmg.sha256">SHA-256 校验文件 ↓</a> · <a class="text-link" href="https://github.com/JumeiSama/SubRelay/releases">版本记录 ↗</a>
     </div>
-    <span id="again"><a href="https://github.com/JumeiSama/SubRelay/releases/download/subrelay-mac-0.3.9/SubRelay-0.3.9-macOS-arm64.dmg" class="static-link">下载 Mac 版 ↓</a></span>
+    <span id="again"><a href="https://github.com/JumeiSama/SubRelay/releases/download/subrelay-mac-0.3.10/SubRelay-0.3.10-macOS-arm64.dmg" class="static-link">下载 Mac 版 ↓</a></span>
   </div>
 </section>
 <footer class="wrap line"><span>SubRelay · 基于 Sub2API</span><a href="https://github.com/JumeiSama/SubRelay/issues">反馈问题 ↗</a></footer>

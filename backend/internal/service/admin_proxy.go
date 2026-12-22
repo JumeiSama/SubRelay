@@ -107,7 +107,7 @@ func (s *adminServiceImpl) UpdateProxy(ctx context.Context, id int64, input *Upd
 	}
 
 	// 内核托管的本地端口只能由订阅管理，禁止人为改成直连降级。
-	if proxy.Host == "127.0.0.1" && proxy.Username == "desktop" && proxy.Port >= 31000 && proxy.Port < 33000 {
+	if proxy.IsDesktopRoute() {
 		return nil, infraerrors.BadRequest("MANAGED_PROXY", "请通过 Mihomo 订阅更新节点")
 	}
 	// Merge only supplied fields, then validate the resulting fallback configuration.
@@ -223,7 +223,7 @@ func (s *adminServiceImpl) TestProxy(ctx context.Context, id int64) (*ProxyTestR
 	}
 
 	proxyURL := proxy.URL()
-	exitInfo, latencyMs, err := s.proxyProber.ProbeProxy(ctx, proxyURL)
+	exitInfo, latencyMs, err := s.probeRoute(ctx, proxyURL)
 	if err != nil {
 		s.saveProxyLatency(ctx, id, &ProxyLatencyInfo{
 			Success:   false,
@@ -287,7 +287,7 @@ func (s *adminServiceImpl) CheckProxyQuality(ctx context.Context, id int64) (*Pr
 		return result, nil
 	}
 
-	exitInfo, latencyMs, err := s.proxyProber.ProbeProxy(ctx, proxyURL)
+	exitInfo, latencyMs, err := s.probeRoute(ctx, proxyURL)
 	if err != nil {
 		result.Items = append(result.Items, ProxyQualityCheckItem{
 			Target:    "base_connectivity",
@@ -527,11 +527,25 @@ func (s *adminServiceImpl) saveProxyQualitySnapshot(ctx context.Context, proxyID
 	s.saveProxyLatency(ctx, proxyID, info)
 }
 
+// 手动测速和后台探测都要复核端口，切换期间不能沿用缓存的旧地址。
+func (s *adminServiceImpl) probeRoute(ctx context.Context, raw string) (*ProxyExitInfo, int64, error) {
+	observe, err := ObserveDesktopRoute(raw)
+	if err != nil {
+		return nil, 0, err
+	}
+	exit, latency, err := s.proxyProber.ProbeProxy(ctx, raw)
+	if observe != nil {
+		observe(err)
+	}
+	return exit, latency, err
+}
+
 func (s *adminServiceImpl) probeProxyLatency(ctx context.Context, proxy *Proxy) {
 	if s.proxyProber == nil || proxy == nil {
 		return
 	}
-	exitInfo, latencyMs, err := s.proxyProber.ProbeProxy(ctx, proxy.URL())
+	proxyURL := proxy.URL()
+	exitInfo, latencyMs, err := s.probeRoute(ctx, proxyURL)
 	if err != nil {
 		s.saveProxyLatency(ctx, proxy.ID, &ProxyLatencyInfo{
 			Success:   false,
@@ -638,4 +652,49 @@ func (s *adminServiceImpl) ReclaimDesktopPorts(ctx context.Context, ports []int,
 		return nil, fmt.Errorf("无法校验托管代理")
 	}
 	return repo.ReclaimDesktopPorts(ctx, ports, password)
+}
+
+// DesktopPortCommitter 由桌面内核使用，普通代理接口没有修改托管记录的权限。
+type DesktopPortCommitter interface {
+	CommitDesktopPorts(context.Context, string, []int, map[int]string, func() error) ([]Proxy, error)
+}
+
+func (s *adminServiceImpl) CommitDesktopPorts(ctx context.Context, password string, remove []int, labels map[int]string, install func() error) ([]Proxy, error) {
+	repo, ok := s.proxyRepo.(DesktopPortCommitter)
+	if !ok {
+		return nil, fmt.Errorf("代理仓库不支持事务同步")
+	}
+	return repo.CommitDesktopPorts(ctx, password, remove, labels, install)
+}
+
+// 节点初次上线时沿用原有出口探测，限制并发，避免大批量导入瞬间占满网络。
+func (s *adminServiceImpl) ProbeDesktopPorts(added []Proxy) {
+	jobs := make(chan Proxy, len(added))
+	for _, p := range added {
+		jobs <- p
+	}
+	close(jobs)
+	for i := 0; i < min(4, len(added)); i++ {
+		go func() {
+			for p := range jobs {
+				if !p.DesktopAllowed() {
+					continue
+				}
+				s.probeProxyLatency(context.Background(), &p)
+			}
+		}()
+	}
+}
+
+// DesktopBindingReader 只返回数字摘要，避免状态轮询拉取整个代理库和认证数据。
+type DesktopBindingReader interface {
+	DesktopBindings(context.Context, string) (map[int]int, []int64, error)
+}
+
+func (s *adminServiceImpl) DesktopBindings(ctx context.Context, password string) (map[int]int, []int64, error) {
+	repo, ok := s.proxyRepo.(DesktopBindingReader)
+	if !ok {
+		return nil, nil, fmt.Errorf("无法检查代理引用")
+	}
+	return repo.DesktopBindings(ctx, password)
 }

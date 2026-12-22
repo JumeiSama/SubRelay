@@ -3,6 +3,7 @@ package admin
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -12,6 +13,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -28,6 +30,8 @@ type subscription struct {
 	Name, URL, YAML string
 	Updated         time.Time
 	Count           int
+	// 只记录上次来源更新的差异，重启和手动启停不覆盖这份摘要。
+	Added, Removed int
 	// 每次从 YAML 重建展示列表，避免把上游凭据或过期的选择状态返回给界面。
 	nodes []string
 	// 仅在内存中计算启用节点共用的上游主机数量，不返回主机名和端口。
@@ -56,9 +60,11 @@ type engine struct {
 	failures map[int]string
 	retry    map[int]time.Time
 	// 监控状态仅供本次运行使用，不写进含订阅的持久配置。
-	monitor  coreMonitor
-	warnings *coreWarnings
-	closed   chan struct{}
+	// 只记录成功启动的配置摘要。待校验文件可能已被覆盖，不能代表运行中的进程。
+	activeConfig [sha256.Size]byte
+	monitor      coreMonitor
+	warnings     *coreWarnings
+	closed       chan struct{}
 }
 
 var core engine
@@ -104,10 +110,18 @@ func fetchFeed(raw string) (string, error) {
 		if err != nil {
 			return nil, bad
 		}
+		// DNS 可能同时返回不可达的 IPv6 和可用的 IPv4。逐个校验并拨号，
+		// 限制单地址等待，同时由外层客户端限制整次下载的时间。
 		for _, a := range ips {
 			ip := a.IP
 			if ip.IsGlobalUnicast() && !ip.IsPrivate() && !ip.IsLoopback() && !ip.IsLinkLocalUnicast() {
-				return (&net.Dialer{}).DialContext(ctx, network, net.JoinHostPort(ip.String(), port))
+				conn, dialErr := (&net.Dialer{Timeout: 4 * time.Second}).DialContext(ctx, network, net.JoinHostPort(ip.String(), port))
+				if dialErr == nil {
+					return conn, nil
+				}
+				if ctx.Err() != nil {
+					break
+				}
 			}
 		}
 		return nil, bad
@@ -212,6 +226,13 @@ func makeConfig(s *feedState) ([]byte, int, error) {
 		}
 		listeners = append(listeners, nodeMap{"type": "http", "name": fmt.Sprintf("in-%d", port), "listen": "127.0.0.1", "port": port, "proxy": target})
 	}
+	// 监听器来自无序的 map，上游也可能仅调整节点排列。按内部唯一名称规范化后，
+	// 只要实际端口、凭据和出站内容相同，就不会因为顺序变化中断进行中的流。
+	for _, entries := range [][]nodeMap{listeners, proxies} {
+		sort.Slice(entries, func(i, j int) bool {
+			return entries[i]["name"].(string) < entries[j]["name"].(string)
+		})
+	}
 	b, err := json.Marshal(nodeMap{"mode": "rule", "log-level": "warning", "tcp-concurrent": true, "authentication": []string{"desktop:" + s.Password}, "listeners": listeners, "proxies": proxies, "rules": []string{"MATCH,REJECT"}})
 	return b, len(active), err
 }
@@ -277,6 +298,7 @@ func (e *engine) apply(s feedState, svc service.AdminService) error {
 	}
 
 	// 先解析所有来源，再按数据库引用回收。解析失败时不删除仍在使用的记录。
+	previousPorts := s.Ports
 	changed, err := s.reclaim(svc)
 	if err != nil {
 		return err
@@ -289,42 +311,40 @@ func (e *engine) apply(s feedState, svc service.AdminService) error {
 			return err
 		}
 	}
+	// 配置校验不覆盖运行文件，事务失败后重启仍可使用原始配置。
+	defer os.Remove(pendingCorePath())
 	if err = validateCore(cfg); err != nil {
 		return err
 	}
-	data, err := json.Marshal(s)
-	if err != nil {
-		return err
-	}
-	if err = os.WriteFile("subscription.tmp", data, 0600); err != nil {
-		return err
-	}
-	if err = os.Rename("subscription.tmp", "subscription.json"); err != nil {
-		return err
-	}
-	// 订阅已持久化。即使内核暂时无法绑定端口，也应同步代理记录，使后续仅重启
-	// 内核即可恢复。启动失败时 DesktopCoreBlocked 保持开启，不会使用冲突的端口。
-	launchErr := e.launch(s, n)
-	if launchErr != nil {
-		e.status = launchErr.Error()
-	}
-	if len(s.Ports) == 0 {
-		return launchErr
-	}
-	all, err := svc.GetAllProxies(context.Background())
-	if err != nil {
-		return errors.New("读取代理失败")
-	}
-	existing := map[int]bool{}
-	for _, p := range all {
-		if p.Username == "desktop" && p.Password == s.Password {
-			existing[p.Port] = true
+	// 从已经解析好的节点表计算增减。仅比较同一来源，避免不同订阅的同名节点相互抵消。
+	for i := range s.Feeds {
+		next := &s.Feeds[i]
+		for _, prev := range e.Feeds {
+			if prev.ID != next.ID || prev.Updated.Equal(next.Updated) {
+				continue
+			}
+			old := make(map[string]bool, len(prev.nodes))
+			for _, name := range prev.nodes {
+				old[name] = true
+			}
+			next.Added = 0
+			for _, name := range next.nodes {
+				if !old[name] {
+					next.Added++
+				}
+				delete(old, name)
+			}
+			next.Removed = len(old)
 		}
 	}
+	var removed []int
+	for key, port := range previousPorts {
+		if s.Ports[key] == 0 {
+			removed = append(removed, port)
+		}
+	}
+	labels := make(map[int]string, len(s.Ports))
 	for name, port := range s.Ports {
-		if existing[port] {
-			continue
-		}
 		label := name
 		if parts := strings.Split(name, "\x00"); len(parts) == 3 {
 			label = "已移除 #" + parts[1] + " · " + parts[2]
@@ -335,18 +355,88 @@ func (e *engine) apply(s feedState, svc service.AdminService) error {
 				}
 			}
 		}
-		_, err = svc.CreateProxy(context.Background(), &service.CreateProxyInput{Name: fmt.Sprintf("M · %.94s", label), Protocol: "http", Host: "127.0.0.1", Port: port, Username: "desktop", Password: s.Password, FallbackMode: "none"})
-		if err != nil {
-			return errors.New("代理入库失败，请检查端口冲突")
+		labels[port] = fmt.Sprintf("M · %.94s", label)
+	}
+	committer, ok := svc.(service.DesktopPortCommitter)
+	if !ok {
+		return errors.New("无法同步托管代理")
+	}
+	created, err := saveDesktopState(s, committer, removed, labels)
+	if err != nil {
+		return err
+	}
+	// 无有效变更时照常持久化订阅并核对数据库，只省去进程切换。若内核退出、
+	// 入口复检中或仍处于阻断状态，走原有启动流程，不能靠相同的配置解除阻断。
+	var launchErr error
+	digest := sha256.Sum256(cfg)
+	if e.alive() && e.monitor.failures == 0 && !service.DesktopCoreBlocked.Load() && e.activeConfig == digest {
+		e.feedState = s
+	} else {
+		launchErr = e.launch(s, n, digest)
+		if launchErr != nil {
+			e.status = launchErr.Error()
 		}
 	}
+	if prober, ok := svc.(interface{ ProbeDesktopPorts([]service.Proxy) }); ok && launchErr == nil {
+		prober.ProbeDesktopPorts(created)
+	}
 	return launchErr
+}
+
+// 先准备同目录临时文件，复核数据库引用后才替换订阅。若替换完成但事务提交失败，
+// 用原始字节补偿，保留原进程、选择和代理 ID。不能把错误配置带到下一次启动。
+func saveDesktopState(s feedState, db service.DesktopPortCommitter, removed []int, labels map[int]string) ([]service.Proxy, error) {
+	const file = "subscription.json"
+	const temp = "subscription.tmp"
+	data, err := json.Marshal(s)
+	if err != nil {
+		return nil, err
+	}
+	old, err := os.ReadFile(file)
+	absent := errors.Is(err, os.ErrNotExist)
+	if err != nil && !absent {
+		return nil, errors.New("无法读取原订阅文件")
+	}
+	defer os.Remove(temp)
+	if err = os.WriteFile(temp, data, 0600); err != nil {
+		return nil, errors.New("无法写入订阅临时文件")
+	}
+	installed := false
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	created, err := db.CommitDesktopPorts(ctx, s.Password, removed, labels, func() error {
+		if err := os.Rename(temp, file); err != nil {
+			return err
+		}
+		installed = true
+		return nil
+	})
+	if err == nil {
+		return created, nil
+	}
+	if installed {
+		var rollback error
+		if absent {
+			rollback = os.Remove(file)
+		} else if rollback = os.WriteFile(temp, old, 0600); rollback == nil {
+			rollback = os.Rename(temp, file)
+		}
+		if rollback != nil {
+			return nil, errors.New("数据库提交失败且订阅文件无法恢复，请检查磁盘和权限")
+		}
+	}
+	if errors.Is(err, service.ErrProxyInUse) {
+		return nil, errors.New("保存时代理绑定已变化，请刷新后重试")
+	}
+	return nil, errors.New("托管代理同步失败，请检查数据库和文件权限")
 }
 
 type feedRequest struct {
 	Action, URL, YAML, Name, Node string
 	ID                            *int
 	Nodes                         []string
+	// 只允许服务内部填充。避免客户端以自报的下载结果跳过来源检查。
+	downloaded *string
 }
 
 // 修改副本后再生成完整配置。某个订阅下载或解析失败时，其余订阅与上次成功配置不变。
@@ -452,7 +542,9 @@ func (s feedState) change(req feedRequest) (feedState, error) {
 	default:
 		return s, errors.New("未知操作")
 	}
-	if f.URL != "" {
+	if req.downloaded != nil {
+		f.YAML = *req.downloaded
+	} else if f.URL != "" {
 		data, err := fetchFeed(f.URL)
 		if err != nil {
 			return s, err
@@ -473,7 +565,52 @@ func (h *ProxyHandler) syncFeed(req feedRequest) string {
 		}
 		return ""
 	}
-	s, err := core.feedState.change(req)
+	// 调用者持有生命周期锁。网络等待时释放它，让退出、健康检查及其他来源仍能工作。
+	// 下载结束重新读取最新端口表并校验原订阅版本，避免旧请求覆盖新来源或用户勾选。
+	var err error
+	raw := strings.TrimSpace(req.URL)
+	var before subscription
+	if req.Action == "refresh" || req.Action == "replace" {
+		for _, f := range core.Feeds {
+			if req.ID != nil && f.ID == *req.ID {
+				before = f
+				break
+			}
+		}
+		if before.Name == "" {
+			return "未找到指定订阅，请刷新页面"
+		}
+		if req.Action == "refresh" {
+			raw = before.URL
+		}
+	}
+	if raw != "" && (req.Action == "add" || req.Action == "replace" || req.Action == "refresh") {
+		closed := core.closed
+		core.Unlock()
+		data, downloadErr := fetchFeed(raw)
+		core.Lock()
+		if closed != core.closed {
+			return "服务正在退出"
+		}
+		if before.Name != "" {
+			valid := false
+			for _, f := range core.Feeds {
+				if f.ID == before.ID && f.Updated.Equal(before.Updated) && f.URL == before.URL {
+					valid = true
+					break
+				}
+			}
+			if !valid {
+				return "订阅已变更，请刷新后重试"
+			}
+		}
+		req.downloaded = &data
+		err = downloadErr
+	}
+	var s feedState
+	if err == nil {
+		s, err = core.feedState.change(req)
+	}
 	if err == nil {
 		// 勾选中可能包含已处于目标状态的节点，重复提交不应打断现有连接。
 		if (req.Action == "enable" || req.Action == "disable") && len(s.disable) == 0 && len(s.Ports) == len(core.Ports) {
@@ -533,7 +670,7 @@ func (h *ProxyHandler) RegisterCore(group *gin.RouterGroup) {
 			// 账号稍后解绑时也要自动回收。无变更时不重启内核。
 			candidate := core.feedState
 			if changed, err := candidate.reclaim(h.adminService); err == nil && changed {
-				if err := core.apply(candidate, h.adminService); err != nil {
+				if err := core.apply(core.feedState, h.adminService); err != nil {
 					core.status = err.Error()
 				}
 			}
@@ -548,39 +685,118 @@ func (h *ProxyHandler) RegisterCore(group *gin.RouterGroup) {
 		}
 	}(core.closed)
 	handler := func(c *gin.Context) {
-		core.Lock()
-		defer core.Unlock()
-		if core.closed == nil {
-			response.BadRequest(c, "服务正在退出")
-			return
-		}
-		msg := ""
+		// 先收完请求体再加锁，慢客户端不能阻塞内核监控。
+		var input feedRequest
 		if c.Request.Method == "POST" {
-			var input feedRequest
 			c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 5<<20)
 			if c.ShouldBindJSON(&input) != nil {
 				response.BadRequest(c, "输入无效")
 				return
 			}
+		}
+		core.Lock()
+		if core.closed == nil {
+			core.Unlock()
+			response.BadRequest(c, "服务正在退出")
+			return
+		}
+		msg := ""
+		if c.Request.Method == "POST" {
 			msg = h.syncFeed(input)
 		}
-		feeds := []gin.H{}
-		hosts := make(map[string]int)
-		shared := 0
-		for _, f := range core.Feeds {
-			for host, count := range f.hosts {
-				hosts[host] += count
-				shared = max(shared, hosts[host])
+		summary := c.Query("summary") == "1"
+		// 数据库慢查询及客户端接收数据期间不占用内核锁。摘要模式仅供菜单栏使用。
+		snapshot := core.healthSnapshot(msg, summary)
+		password := core.Password
+		core.Unlock()
+		if reader, ok := h.adminService.(service.DesktopBindingReader); ok && !summary {
+			ctx, cancel := context.WithTimeout(c.Request.Context(), 2*time.Second)
+			defer cancel()
+			counts, broken, err := reader.DesktopBindings(ctx, password)
+			if err != nil {
+				snapshot["bindingsUnknown"] = true
+			} else {
+				snapshot["bindings"] = counts
+				snapshot["brokenBackups"] = broken
 			}
-			nodes := []gin.H{}
-			for _, name := range f.nodes {
-				nodes = append(nodes, gin.H{"name": name, "port": core.Ports[f.key(name)]})
-			}
-			feeds = append(feeds, gin.H{"nodes": nodes, "id": f.ID, "name": f.Name, "auto": f.URL != "", "updated": f.Updated, "count": f.Count, "error": core.failures[f.ID]})
 		}
-		response.Success(c, gin.H{"running": core.alive(), "status": core.status, "feeds": feeds, "error": msg,
-			"sharedHostMax": shared, "ports": len(core.Ports), "lastRestart": core.monitor.lastRestart, "warning": core.notice()})
+		response.Success(c, snapshot)
 	}
 	group.GET("/mihomo", handler)
 	group.POST("/mihomo", handler)
+}
+
+// 构造独立快照，区分「进程存活」「入口应答」「上游连接」。失效节点已从
+// 来源列表消失，仍需单独列出绑定端口，方便用户定位可能受影响的账号。
+func (e *engine) healthSnapshot(msg string, summary bool) gin.H {
+	running := e.alive()
+	feeds := []gin.H{}
+	hosts := make(map[string]int)
+	shared, abnormal := 0, 0
+	missing := make(map[int]bool, len(e.Ports))
+	for _, port := range e.Ports {
+		missing[port] = true
+	}
+	conflicts := map[int]bool{}
+	for _, p := range e.monitor.conflicts {
+		conflicts[p] = true
+	}
+	for _, f := range e.Feeds {
+		for host, count := range f.hosts {
+			hosts[host] += count
+			shared = max(shared, hosts[host])
+		}
+		nodes := []gin.H{}
+		for _, name := range f.nodes {
+			port := e.Ports[f.key(name)]
+			if port == 0 {
+				if !summary {
+					nodes = append(nodes, gin.H{"name": name, "port": 0})
+				}
+				continue
+			}
+			delete(missing, port)
+			entry := "正常"
+			switch {
+			case conflicts[port]:
+				entry = "端口冲突"
+			case !running || service.DesktopCoreBlocked.Load():
+				entry = "已阻断"
+			case e.monitor.unresponsive[port] > 0:
+				entry = "入口复检中"
+			}
+			health := e.portHealth(port)
+			if entry != "正常" || health.Failures > 0 {
+				abnormal++
+			}
+			if !summary {
+				nodes = append(nodes, gin.H{"name": name, "port": port, "entry": entry, "checked": e.monitor.checked[port], "health": health})
+			}
+		}
+		if !summary {
+			next := f.Updated.Add(6 * time.Hour)
+			if retry := e.retry[f.ID]; retry.After(next) {
+				next = retry
+			}
+			feeds = append(feeds, gin.H{"nodes": nodes, "id": f.ID, "name": f.Name, "auto": f.URL != "", "updated": f.Updated, "count": f.Count, "error": e.failures[f.ID], "next": next, "added": f.Added, "removed": f.Removed})
+		}
+	}
+	result := gin.H{"running": running, "ports": len(e.Ports), "abnormal": abnormal + len(missing)}
+	if summary {
+		return result
+	}
+	var lost []int
+	for p := range missing {
+		lost = append(lost, p)
+	}
+	sort.Ints(lost)
+	result["missing"] = lost
+	result["status"] = e.status
+	result["feeds"] = feeds
+	result["error"] = msg
+	result["sharedHostMax"] = shared
+	result["lastRestart"] = e.monitor.lastRestart
+	result["history"] = append([]string{}, e.monitor.history...)
+	result["warning"] = e.notice()
+	return result
 }

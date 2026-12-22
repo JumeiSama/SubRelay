@@ -11,7 +11,8 @@ import (
 
 var (
 	ErrProxyNotFound = infraerrors.NotFound("PROXY_NOT_FOUND", "proxy not found")
-	ErrProxyInUse    = infraerrors.Conflict("PROXY_IN_USE", "proxy is in use by accounts")
+	ErrProxyInUse    = infraerrors.Conflict("PROXY_IN_USE", "proxy is in use by accounts or fallback routes")
+	ErrManagedProxy  = infraerrors.Conflict("MANAGED_PROXY", "请通过 Mihomo 订阅管理托管节点")
 )
 
 type ProxyRepository interface {

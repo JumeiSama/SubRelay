@@ -148,9 +148,8 @@ func TestDesktopMihomoSelection(t *testing.T) {
 // 使用真实 Mihomo 进程和临时目录验证端口生命周期，测试无需访问真实订阅或账号。
 type listenerFixture struct{ service.AdminService }
 
-func (listenerFixture) GetAllProxies(context.Context) ([]service.Proxy, error) { return nil, nil }
-func (listenerFixture) CreateProxy(context.Context, *service.CreateProxyInput) (*service.Proxy, error) {
-	return nil, nil
+func (listenerFixture) CommitDesktopPorts(_ context.Context, _ string, _ []int, _ map[int]string, install func() error) ([]service.Proxy, error) {
+	return nil, install()
 }
 func (listenerFixture) ReclaimDesktopPorts(_ context.Context, ports []int, _ string) (map[int]bool, error) {
 	free := map[int]bool{}
@@ -258,5 +257,50 @@ func TestDesktopMihomoBatchSelection(t *testing.T) {
 		len(off.Ports) != 3 || off.Ports[f.key("A")] != 0 || off.Ports[f.key("B")] != 31002 ||
 		off.Ports[other.key("A")] != 31003 || len(next.Ports) != 4 {
 		t.Fatalf("unexpected reclamation %v, %v", off.Ports, err)
+	}
+}
+
+// 模拟数据库在同目录原子替换成功后才报告提交失败，包括首次导入没有旧文件的情况。
+type failedDesktopCommit struct{}
+
+func (failedDesktopCommit) CommitDesktopPorts(_ context.Context, _ string, _ []int, _ map[int]string, install func() error) ([]service.Proxy, error) {
+	if err := install(); err != nil {
+		return nil, err
+	}
+	return nil, fmt.Errorf("commit failed")
+}
+func TestDesktopMihomoCommitRollback(t *testing.T) {
+	t.Chdir(t.TempDir())
+	s := feedState{Password: "test", Manual: true}
+	for _, before := range []string{"", "original"} {
+		if before != "" {
+			if err := os.WriteFile("subscription.json", []byte(before), 0600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if _, err := saveDesktopState(s, failedDesktopCommit{}, nil, nil); err == nil {
+			t.Fatal("错误提交被接受")
+		}
+		actual, err := os.ReadFile("subscription.json")
+		if string(actual) != before || (before == "" && !os.IsNotExist(err)) {
+			t.Fatal("旧订阅未恢复", err)
+		}
+		if _, err := os.Stat("subscription.tmp"); !os.IsNotExist(err) {
+			t.Fatal("临时文件未清理")
+		}
+	}
+}
+
+func TestDesktopMihomoHealthSummary(t *testing.T) {
+	// 仅传输数量，避免将私有订阅信息发送给菜单栏。
+	e := engine{feedState: feedState{Ports: map[string]int{"missing": 31000, "ok": 31001},
+		Feeds: []subscription{{Name: "private", nodes: []string{"ok"}}}}}
+	summary := e.healthSnapshot("", true)
+	if len(summary) != 3 || summary["abnormal"] != 2 || summary["ports"] != 2 {
+		t.Fatalf("摘要错误 %v", summary)
+	}
+	state := e.healthSnapshot("", false)
+	if lost := state["missing"].([]int); len(lost) != 1 || lost[0] != 31000 {
+		t.Fatal("缺少已绑定失效端口")
 	}
 }

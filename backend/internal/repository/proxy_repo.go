@@ -3,7 +3,8 @@ package repository
 import (
 	"context"
 	"database/sql"
-	"github.com/lib/pq"
+	"errors"
+	"os"
 	"sort"
 	"strings"
 	"time"
@@ -15,6 +16,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/service"
 
 	entsql "entgo.io/ent/dialect/sql"
+	"github.com/lib/pq"
 )
 
 // sqlQuerier 已替换为 sqlExecutor（定义在 group_repo.go），
@@ -280,6 +282,34 @@ func enqueueProxyProbeAccountChanges(ctx context.Context, exec sqlExecutor, acco
 }
 
 func (r *proxyRepository) Delete(ctx context.Context, id int64) error {
+	// 所有桌面删除入口共用数据库保护，批删、单删及旧客户端行为一致。
+	// 在同一语句内复核备用与回退引用，避免界面上的旧计数造成误删。
+	if os.Getenv("SUBRELAY_DESKTOP") == "1" {
+		var result string
+		err := scanSingleRow(ctx, r.sql, `
+WITH target AS (
+ SELECT id, COALESCE(host='127.0.0.1' AND username='desktop' AND port BETWEEN 31000 AND 32999,false) managed
+ FROM proxies WHERE id=$1 AND deleted_at IS NULL FOR UPDATE
+), removed AS (
+ UPDATE proxies p SET deleted_at=now(),updated_at=now()
+ FROM target t WHERE p.id=t.id AND NOT t.managed
+ AND NOT EXISTS (SELECT 1 FROM accounts a WHERE a.deleted_at IS NULL AND (a.proxy_id=t.id OR a.proxy_fallback_origin_id=t.id))
+ AND NOT EXISTS (SELECT 1 FROM proxies b WHERE b.deleted_at IS NULL AND b.backup_proxy_id=t.id)
+ RETURNING p.id
+)
+SELECT CASE WHEN EXISTS (SELECT 1 FROM target WHERE managed) THEN 'managed'
+ WHEN EXISTS (SELECT 1 FROM target) AND NOT EXISTS (SELECT 1 FROM removed) THEN 'used' ELSE 'ok' END`, []any{id}, &result)
+		if err != nil {
+			return err
+		}
+		switch result {
+		case "managed":
+			return service.ErrManagedProxy
+		case "used":
+			return service.ErrProxyInUse
+		}
+		return nil
+	}
 	_, err := r.client.Proxy.Delete().Where(proxy.IDEQ(id)).Exec(ctx)
 	return err
 }
@@ -827,24 +857,20 @@ func (r *proxyRepository) CountExpiringSoon(ctx context.Context, now time.Time) 
 	return c, err
 }
 
-// ReclaimDesktopPorts 在同一条 SQL 中检查引用并软删除托管代理。
-// 被引用的旧记录、非本应用创建的本机代理都必须保留，不能仅凭端口号删除。
-// 已被管理员手动删除的记录若仍有账号引用，同样不能复用该端口。
+// 只读预判。解析、内核校验或持久化失败时，旧代理与其 ID 必须原样保留。
 func (r *proxyRepository) ReclaimDesktopPorts(ctx context.Context, ports []int, password string) (map[int]bool, error) {
-	rows, err := r.sql.QueryContext(ctx, `
- WITH candidates AS (SELECT DISTINCT unnest($1::int[]) AS port),
+	return availableDesktopPorts(ctx, r.sql, ports, password)
+}
+
+func availableDesktopPorts(ctx context.Context, db sqlExecutor, ports []int, password string) (map[int]bool, error) {
+	rows, err := db.QueryContext(ctx, ` WITH candidates AS (SELECT DISTINCT unnest($1::int[]) AS port),
  safe AS (
  SELECT c.port FROM candidates c WHERE c.port BETWEEN 31000 AND 32999 AND NOT EXISTS (
  SELECT 1 FROM proxies p WHERE p.port=c.port AND p.host IN ('127.0.0.1','localhost','::1')
  AND ((p.deleted_at IS NULL AND (p.username IS DISTINCT FROM 'desktop' OR p.password IS DISTINCT FROM $2 OR p.protocol <> 'http'))
  OR EXISTS (SELECT 1 FROM accounts a WHERE a.deleted_at IS NULL AND (a.proxy_id=p.id OR a.proxy_fallback_origin_id=p.id))
  OR EXISTS (SELECT 1 FROM proxies b WHERE b.deleted_at IS NULL AND b.backup_proxy_id=p.id))
- )),
- removed AS (
- UPDATE proxies p SET deleted_at=now(), updated_at=now()
- FROM safe s WHERE p.port=s.port AND p.host='127.0.0.1' AND p.username='desktop' AND p.password=$2
- AND p.protocol='http' AND p.deleted_at IS NULL RETURNING p.id
- )
+ ))
  SELECT port FROM safe`, pq.Array(ports), password)
 	if err != nil {
 		return nil, err
@@ -859,4 +885,117 @@ func (r *proxyRepository) ReclaimDesktopPorts(ctx context.Context, ports []int, 
 		free[port] = true
 	}
 	return free, rows.Err()
+}
+
+// CommitDesktopPorts 在短事务内复核引用并同步数据库。下载、内核校验和端口探测都在事务外，
+// 持锁时只做批量 SQL 与同目录原子替换。即便用户恰好在保存时绑定账号，也不能复用其出口。
+func (r *proxyRepository) CommitDesktopPorts(ctx context.Context, password string, remove []int, labels map[int]string, install func() error) ([]service.Proxy, error) {
+	db, ok := r.sql.(*sql.DB)
+	if !ok || password == "" {
+		return nil, errors.New("无法开启代理同步事务")
+	}
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	if _, err = tx.ExecContext(ctx, `SET LOCAL lock_timeout='2s'`); err != nil {
+		return nil, err
+	}
+	if len(remove) > 0 {
+		// 只在需要回收时与账号及备用绑定的写入互斥，普通刷新不会锁住账号表。
+		if _, err = tx.ExecContext(ctx, `LOCK TABLE accounts, proxies IN SHARE ROW EXCLUSIVE MODE`); err != nil {
+			return nil, err
+		}
+		available, err := availableDesktopPorts(ctx, tx, remove, password)
+		if err != nil {
+			return nil, err
+		}
+		for _, port := range remove {
+			if !available[port] {
+				return nil, service.ErrProxyInUse
+			}
+		}
+		_, err = tx.ExecContext(ctx, `UPDATE proxies SET deleted_at=now(),updated_at=now()
+WHERE deleted_at IS NULL AND host='127.0.0.1' AND protocol='http' AND username='desktop'
+AND password=$1 AND port=ANY($2::int[])`, password, pq.Array(remove))
+		if err != nil {
+			return nil, err
+		}
+	}
+	// 严格匹配本实例的凭据和端口。已有节点不改 ID，新节点一次入库，避免大订阅逐行提交。
+	ports := make([]int, 0, len(labels))
+	for p := range labels {
+		ports = append(ports, p)
+	}
+	sort.Ints(ports)
+	names := make([]string, 0, len(labels))
+	for _, p := range ports {
+		names = append(names, labels[p])
+	}
+	var created []service.Proxy
+	if len(ports) > 0 {
+		rows, err := tx.QueryContext(ctx, `INSERT INTO proxies(name, protocol, host, port, username, password, status, fallback_mode)
+ SELECT entry.label,'http','127.0.0.1',entry.port,'desktop',$1::varchar,'active','none'
+ FROM unnest($2::int[],$3::text[]) entry(port,label)
+ WHERE NOT EXISTS (SELECT 1 FROM proxies p WHERE p.deleted_at IS NULL AND p.protocol='http'
+ AND p.host='127.0.0.1' AND p.port=entry.port AND p.username='desktop' AND p.password=$1)
+ RETURNING id,port`, password, pq.Array(ports), pq.Array(names))
+		if err != nil {
+			return nil, err
+		}
+		for rows.Next() {
+			p := service.Proxy{Host: "127.0.0.1", Protocol: "http", Username: "desktop", Password: password}
+			if err := rows.Scan(&p.ID, &p.Port); err != nil {
+				rows.Close()
+				return nil, err
+			}
+			created = append(created, p)
+		}
+		if err := rows.Close(); err != nil {
+			return nil, err
+		}
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
+	}
+	if err := install(); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	return created, nil
+}
+
+// DesktopBindings 使用一次聚合查询得到绑定数和旧版留下的断链引用。备用代理必须
+// 按原始 ID 判断，不能把同端口的新记录当作原出口自动改绑。
+func (r *proxyRepository) DesktopBindings(ctx context.Context, password string) (map[int]int, []int64, error) {
+	rows, err := r.sql.QueryContext(ctx, `
+ SELECT p.port,count(a.id),0::bigint FROM proxies p
+ LEFT JOIN accounts a ON a.proxy_id=p.id AND a.deleted_at IS NULL
+ WHERE p.deleted_at IS NULL AND p.host='127.0.0.1' AND p.username='desktop' AND p.password=$1
+ GROUP BY p.port
+ UNION ALL
+ SELECT 0,0,p.id FROM proxies p LEFT JOIN proxies b ON p.backup_proxy_id=b.id AND b.deleted_at IS NULL
+ WHERE p.deleted_at IS NULL AND p.fallback_mode='proxy' AND b.id IS NULL`, password)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer rows.Close()
+	counts := make(map[int]int)
+	var broken []int64
+	for rows.Next() {
+		var port, n int
+		var id int64
+		if err := rows.Scan(&port, &n, &id); err != nil {
+			return nil, nil, err
+		}
+		if id != 0 {
+			broken = append(broken, id)
+		} else {
+			counts[port] = n
+		}
+	}
+	return counts, broken, rows.Err()
 }

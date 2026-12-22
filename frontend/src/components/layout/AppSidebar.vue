@@ -10,7 +10,12 @@
     <!-- Logo/Brand -->
     <div class="sidebar-header" :class="{ 'sidebar-header-collapsed': sidebarCollapsed }">
       <!-- Custom Logo or Default Logo -->
-      <router-link
+      <!-- 收起侧栏时保留可键盘访问的原生更新入口，悬停即可核对版本与构建。 -->
+      <a v-if="isDesktop && sidebarCollapsed" class="sidebar-logo relay-version rounded-xl"
+        href="subrelay:check-for-updates" :title="updateTitle" :aria-label="updateTitle">
+        <img :src="siteLogo || '/subrelay.svg'" alt="" class="h-full w-full" />
+      </a>
+      <router-link v-else
         :to="homePath"
         class="sidebar-logo flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl shadow-glow transition-opacity hover:opacity-80"
         @click="handleMenuItemClick(homePath)"
@@ -27,11 +32,12 @@
         </router-link>
         <!-- 仅由 Mac 窗口拦截此链接，避免调用服务器版的二进制更新接口。 -->
         <a
-          v-if="isDesktop && siteVersion && !sidebarCollapsed"
+          v-if="isDesktop && !sidebarCollapsed"
+          :title="updateTitle"
           class="relay-version"
           href="subrelay:check-for-updates"
         >
-          v{{ siteVersion }} <span>{{ t('nav.checkForUpdates') }}</span>
+          <template v-if="siteVersion">v{{ siteVersion }}</template> <span>{{ t('nav.checkForUpdates') }}</span>
         </a>
         <!-- Version Badge -->
         <VersionBadge v-if="!isDesktop" :version="siteVersion" />
@@ -313,6 +319,11 @@ const gatewayHost = window.location.host
 const gatewayURL = window.location.origin + '/v1'
 const { copyToClipboard, copied } = useClipboard()
 const siteVersion = computed(() => appStore.siteVersion)
+const build = (window as Window & { __SUBRELAY_BUILD__?: number }).__SUBRELAY_BUILD__
+const updateTitle = computed(() => [
+  siteVersion.value ? 'SubRelay v' + siteVersion.value : 'SubRelay',
+  build ? '#' + build : '', t('nav.checkForUpdates')
+].filter(Boolean).join(' · '))
 const settingsLoaded = computed(() => appStore.publicSettingsLoaded)
 
 // SVG Icon Components

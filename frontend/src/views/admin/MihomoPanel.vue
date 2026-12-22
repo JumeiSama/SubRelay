@@ -1,9 +1,16 @@
 <template>
+  <div v-if="stale" role="alert" class="mb-3 flex flex-wrap items-center gap-2 text-sm">
+    <strong>代理状态未知</strong>
+    <span>{{ checked ? '上次读取 ' + checked + '，以下为历史状态' : '暂时无法连接本机服务' }}</span>
+    <button class="btn btn-secondary" :disabled="busy" @click="readHealth">重试</button>
+  </div>
   <section v-if="state" class="relay-feeds mb-3 rounded-xl border border-gray-200 p-4 dark:border-gray-700">
     <div class="flex flex-wrap items-center gap-3">
       <strong>Mihomo · {{ state.feeds.length }} 个订阅</strong>
-      <span :class="state.running ? 'badge badge-success' : 'badge'">{{ state.running ? '运行中' : '未运行' }}</span>
-      <span class="text-sm">{{ state.status }}</span>
+      <span v-if="!stale" :class="state.running ? 'badge badge-success' : 'badge'">{{ state.running ? '运行中' : '未运行' }}</span>
+      <span v-if="!stale" class="text-sm">{{ state.status }}</span>
+      <span v-if="!stale && state.abnormal" class="text-sm text-red-500">{{ state.abnormal }} 个异常节点</span>
+      <span v-if="checked && !stale" class="text-xs text-gray-500">{{ checked }} 刷新</span>
       <div class="ml-auto flex flex-wrap items-center gap-2">
         <button v-if="state.ports" class="btn btn-secondary" :disabled="busy" :aria-busy="restarting"
           title="从本机配置重启 Mihomo，现有代理连接会中断。端口、订阅与账号绑定不变。"
@@ -17,8 +24,21 @@
         <button v-else class="btn btn-primary" :disabled="busy" @click="edit()">添加订阅</button>
       </div>
     </div>
+    <p v-if="recovered && !stale" class="mt-2 text-sm" aria-live="polite">{{ recovered }}</p>
+    <p v-if="state.brokenBackups?.length" class="mt-2 text-sm text-red-500">
+      代理 #{{ state.brokenBackups.join('、#') }} 的备用记录已失效，请编辑这些代理并重新选择备用节点。
+    </p>
+    <p v-if="state.bindingsUnknown" class="mt-2 text-sm text-red-500">暂时无法核对账号与备用代理引用。</p>
     <div v-if="state.ports" class="relay-core-info mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs" aria-live="polite">
-      <span v-if="state.lastRestart">{{ state.lastRestart }}</span>
+      <details v-if="state.history?.length">
+        <summary class="cursor-pointer">{{ state.lastRestart }} · 恢复记录</summary>
+        <p v-for="(line, index) in state.history" :key="index">{{ line }}</p>
+      </details>
+      <span v-else-if="state.lastRestart">{{ state.lastRestart }}</span>
+      <strong v-if="state.missing?.length" class="text-red-500">
+        节点已移除，原端口已阻断
+        <span v-for="port in state.missing" :key="port">{{ port }}（{{ state.bindings?.[port] ?? '—' }} 个账号） </span>
+      </strong>
       <span v-if="state.sharedHostMax > 1">{{ state.sharedHostMax }} 个节点共用同一上游主机，切换端口可能仍受同一故障影响。</span>
       <strong v-if="state.warning" class="text-red-500">{{ state.warning }}</strong>
     </div>
@@ -27,6 +47,8 @@
       <div class="mr-auto">
         <strong>{{ feed.name }}</strong> · {{ feed.count }} 个节点
         <p class="text-xs text-gray-500">{{ feed.auto ? '每 6 小时自动更新' : '本地 YAML' }} · {{ new Date(feed.updated).toLocaleString() }}</p>
+        <p v-if="feed.auto && feed.next" class="text-xs text-gray-500">下次尝试 {{ new Date(feed.next).toLocaleString() }}</p>
+        <p v-if="feed.added || feed.removed" class="text-xs">上次更新新增 {{ feed.added }} 个，移除 {{ feed.removed }} 个</p>
         <p v-if="feed.error" class="text-red-500">{{ feed.error }}</p>
       </div>
       <button class="btn btn-secondary" :disabled="busy" :aria-expanded="expanded === feed.id"
@@ -69,8 +91,15 @@
             class="flex cursor-pointer items-center gap-3 rounded px-1 py-2 hover:bg-gray-50 dark:hover:bg-gray-800"
             :class="{ 'bg-primary-50 dark:bg-primary-900/20': selected.has(node.name) }">
             <input v-model="selected" type="checkbox" :value="node.name" :disabled="busy" />
-            <span class="mr-auto break-all">{{ node.name }}</span>
-            <span v-if="node.port" class="font-mono text-green-600">127.0.0.1:{{ node.port }}</span>
+            <span class="mr-auto min-w-0 break-all">{{ node.name }}
+              <span v-if="node.port && !stale" class="block text-xs text-gray-500">
+                {{ state.bindings?.[node.port] ?? '—' }} 个账号 · 入口{{ node.entry ?? '待检查' }}
+                <template v-if="node.checked && !node.checked.startsWith('0001')">（{{ new Date(node.checked).toLocaleTimeString() }}）</template>
+                · {{ node.health?.success ? '上次连通 ' + new Date(node.health.success).toLocaleString() : '暂无上游成功记录' }}
+                <strong v-if="node.health?.failures" class="text-red-500">{{ node.health.cause }} · 连续 {{ node.health.failures }} 次</strong>
+              </span>
+            </span>
+            <span v-if="node.port" class="shrink-0 font-mono" :class="{ 'text-red-500': !stale && (node.entry !== '正常' || node.health?.failures) }">127.0.0.1:{{ node.port }}</span>
             <span v-else class="shrink-0 text-gray-500">未启用</span>
           </label>
         </div>
@@ -89,7 +118,7 @@
         <button class="btn btn-secondary" :disabled="busy" @click="close">取消</button>
       </div>
     </div>
-    <p class="mt-2 text-xs text-gray-500">切换筛选会保留勾选。每批变更最多重启一次内核，停用时跳过已绑定的节点。</p>
+    <p class="mt-2 text-xs text-gray-500">切换筛选会保留勾选。停用时跳过有引用的节点。生效线路不变时保留连接，变更线路或重启内核会中断现有连接。</p>
     <p v-if="error" class="mt-2 text-sm text-red-500">{{ error }}</p>
   </section>
 </template>
@@ -98,11 +127,25 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { isDesktop } from '@/desktop'
 import RelayControl from '@/components/common/RelayControl.vue'
 import { apiClient } from '@/api/client'
-type Feed = { nodes: {name: string; port: number}[]; id: number; name: string; count: number; auto: boolean; updated: string; error: string }
+type FeedNode = { name: string; port: number; entry?: string; checked?: string
+  health?: { success: number; failed: number; failures: number; cause: string } }
+type Feed = { nodes: FeedNode[]; added?: number; removed?: number; next?: string; id: number; name: string; count: number; auto: boolean; updated: string; error: string }
 type Status = { running: boolean; status: string; feeds: Feed[]; error?: string
-  ports: number; lastRestart?: string; warning?: string; sharedHostMax: number }
+  bindings?: Record<number, number>; missing?: number[]; brokenBackups?: number[]; bindingsUnknown?: boolean
+  abnormal?: number; history?: string[]; ports: number; lastRestart?: string; warning?: string; sharedHostMax: number }
 const emit = defineEmits<{ changed: [] }>()
 const state = ref<Status>()
+const stale = ref(false)
+const checked = ref('')
+const recovered = ref('')
+// 网络中断后保留勾选与草稿，同时撤下旧的绿色状态。通知在下次成功读取后清除。
+function accept(next: Status) {
+  recovered.value = stale.value ? '已重新连接本机服务' :
+    state.value?.abnormal && !next.abnormal && next.running ? '异常节点已恢复' : ''
+  checked.value = new Date().toLocaleTimeString()
+  stale.value = false
+  state.value = next
+}
 const source = ref('')
 const name = ref('')
 const id = ref<number>()
@@ -152,20 +195,28 @@ async function readHealth() {
   const ticket = revision
   reading = true
   try {
-    const next = (await apiClient.get<Status>(path)).data
+    const next = (await apiClient.get<Status>(path, { timeout: 8000 })).data
     if (revision !== ticket) return
     // 保留筛选、勾选和输入草稿，只移除后台更新后已经不存在的节点。
-    state.value = next
+    accept(next)
     const available = new Set(nodes.value.map(node => node.name))
     for (const item of selected.value) if (!available.has(item)) selected.value.delete(item)
-  } catch { /* 非桌面版本没有内核，短暂失联保留原有表单 */ }
+  } catch { if (isDesktop && revision === ticket) stale.value = true }
   finally { reading = false }
 }
+function onVisibility() {
+  if (!document.hidden) void readHealth()
+}
 onMounted(() => {
+  if (isDesktop) document.addEventListener('visibilitychange', onVisibility)
   void readHealth()
   if (isDesktop) timer = setInterval(() => { if (!document.hidden) void readHealth() }, 10000)
 })
-onUnmounted(() => { revision++; clearInterval(timer) })
+onUnmounted(() => {
+  revision++
+  clearInterval(timer)
+  document.removeEventListener('visibilitychange', onVisibility)
+})
 function close() {
   open.value = false
   source.value = ''
@@ -193,12 +244,13 @@ async function sync(action: string, target?: number, batch?: string[]) {
   try {
     const input = action === 'add' || action === 'replace'
       ? { name: name.value, ...(/^https?:/i.test(value) ? { url: value } : { yaml: value }) } : {}
-    state.value = (await apiClient.post<Status>(path, { action, id: target, nodes: batch, ...input }, { timeout: 60000 })).data
+    const next = (await apiClient.post<Status>(path, { action, id: target, nodes: batch, ...input }, { timeout: 60000 })).data
+    accept(next)
     // 以服务端返回的端口为准。后台订阅更新可能移除节点，被引用的节点也可能无法停用。
     const current = new Set(nodes.value.map(node => node.name))
     selected.value = new Set([...selected.value].filter(node => current.has(node)))
-    if (state.value.error) {
-      error.value = state.value.error
+    if (next.error) {
+      error.value = next.error
     } else {
       if (batch) {
         const enabled = new Set(nodes.value.filter(node => node.port).map(node => node.name))
@@ -207,14 +259,17 @@ async function sync(action: string, target?: number, batch?: string[]) {
         notice.value = action === 'enable' ? `已启用 ${batch.length} 个节点` : `已停用 ${batch.length - retained.length} 个节点`
         if (retained.length) notice.value += `，以下节点仍有引用，请先解绑：${retained.join('、')}`
       } else if (action === 'add') {
-        expand(state.value.feeds.at(-1)?.id)
+        expand(next.feeds.at(-1)?.id)
       } else if (action !== 'restart' && target === expanded.value) {
         expand(action === 'delete' ? undefined : target)
       }
       if (action === 'add' || action === 'replace') close()
       emit('changed')
     }
-  } catch { error.value = restarting.value ? '重启请求失败，请检查内核运行状态。' : '同步请求失败，请检查服务运行状态。' }
+  } catch {
+    if (isDesktop) stale.value = true
+    error.value = restarting.value ? '重启请求失败，请检查内核运行状态。' : '同步请求失败，请检查服务运行状态。'
+  }
   finally { busy.value = false; restarting.value = false }
 }
 </script>

@@ -318,7 +318,7 @@
                 >
                   {{ accountDisplayEmail(row) }}
                 </span>
-                <div v-if="isDesktop" class="pool-meta">
+                <div v-if="isDesktop" class="pool-meta" :title="proxySummary(row)">
                   <PlatformTypeBadge v-if="isColumnVisible('platform_type')" summary
                     :platform="row.platform" :type="row.type" :plan-type="getAccountPlanType(row)" />
                   <span v-if="isColumnVisible('groups') && accountGroupsForRow(row).length">
@@ -414,7 +414,8 @@
           </template>
           <template #cell-proxy="{ row }">
             <div class="flex flex-col gap-1">
-              <div v-if="row.proxy" class="flex items-center gap-2">
+              <span v-if="isDesktop" class="break-words text-xs">{{ proxySummary(row) }}</span>
+              <div v-else-if="row.proxy" class="flex items-center gap-2">
                 <span class="text-sm text-gray-700 dark:text-gray-300">{{ row.proxy.name }}</span>
                 <span v-if="row.proxy.country_code" class="text-xs text-gray-500 dark:text-gray-400">
                   ({{ row.proxy.country_code }})
@@ -635,6 +636,17 @@ const appStore = useAppStore()
 const authStore = useAuthStore()
 
 const proxies = ref<AccountProxy[]>([])
+// 复用编辑弹窗已有的批量列表，按 ID 查找，避免展开多行时逐个请求出口信息。
+const proxiesByID = computed(() => new Map(proxies.value.map(p => [p.id, p])))
+function proxySummary(row: AccountListItem): string {
+  if (!row.proxy_id) return '未绑定代理'
+  const proxy = proxiesByID.value.get(row.proxy_id) ?? row.proxy
+  if (!proxy) return '代理 #' + row.proxy_id + ' · 信息不可用'
+  const ip = proxy.ip_address ? '上次检测出口 ' + proxy.ip_address
+    : proxy.latency_status === 'failed' ? '上次检测失败' : '暂无出口检测'
+  const checked = proxy.latency_checked_at ? ' · ' + formatDateTime(proxy.latency_checked_at) : ''
+  return proxy.name + ' · ' + ip + checked
+}
 const groups = ref<AdminGroup[]>([])
 const groupsByID = computed(() => new Map(groups.value.map(group => [group.id, group])))
 const accountGroupsForRow = (account: Pick<AccountListItem, 'group_ids'>): AdminGroup[] => {
@@ -770,7 +782,7 @@ const accountToolsDropdownStyle = computed(() => ({
   width: `${accountToolsDropdownPosition.width}px`
 }))
 const hiddenColumns = reactive<Set<string>>(new Set())
-const DEFAULT_HIDDEN_COLUMNS = ['today_stats', 'proxy', 'notes', 'scheduler_score', 'rate_multiplier']
+const DEFAULT_HIDDEN_COLUMNS = ['today_stats', ...(isDesktop ? [] : ['proxy']), 'notes', 'scheduler_score', 'rate_multiplier']
 const HIDDEN_COLUMNS_KEY = 'account-hidden-columns'
 // One-time migration: hide scheduler score for existing admins too, because showing it opt-ins to heavy backend scoring.
 const HIDDEN_COLUMNS_VERSION_KEY = 'account-hidden-columns-version'

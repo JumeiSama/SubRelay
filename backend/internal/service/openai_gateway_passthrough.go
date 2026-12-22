@@ -2290,6 +2290,15 @@ func (s *OpenAIGatewayService) handleStreamingResponsePassthrough(
 	sawBareError := false
 	sawResponseFailed := false
 	terminalEventType := ""
+	// HTTP 200 在首段输出时就已发出。结束时依据解析器的终止事件给访问日志补充结果。
+	if verifiedRoutes.Load() != nil {
+		generation := DesktopCoreGeneration.Load()
+		defer func() {
+			managed := account != nil && account.Proxy.IsDesktopRoute()
+			c.Set("subrelay.stream", desktopStreamResult(clientDisconnected || c.Request.Context().Err() == context.Canceled, (sawTerminalEvent || sawDone) && !sawFailedEvent && terminalEventType != "response.incomplete", managed && generation != DesktopCoreGeneration.Load()))
+		}()
+	}
+
 	semanticOutputSeen := false
 	capacityFailoverSuppressedLogged := false
 	failedMessage := ""

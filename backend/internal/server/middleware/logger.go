@@ -68,6 +68,10 @@ func Logger() gin.HandlerFunc {
 				zap.Bool(logger.OpsSystemLogSkipField, true),
 			)
 		}
+		// 流的完成情况独立于 HTTP 状态码，便于区分客户端取消和服务端断流。
+		if outcome := c.GetString("subrelay.stream"); outcome != "" {
+			fields = append(fields, zap.String("stream_outcome", outcome))
+		}
 		if hasAccountID && accountID > 0 {
 			fields = append(fields, zap.Int64("account_id", accountID))
 		}

@@ -50,8 +50,11 @@ final class Console: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDel
         origin = url
         // 仅在本次服务的顶层控制台中提供临时凭据。刷新会重新注入，不写入
         // URL、页面资源或持久存储，其他浏览器即使知道端口也不能管理本机数据。
+        // 仅注入打包器生成的数字构建号，和“关于”面板使用同一字段。
+        let build = Int(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "") ?? 0
         let script = """
         if (location.origin === 'http://127.0.0.1:\(port)') {
+            Object.defineProperty(window, '__SUBRELAY_BUILD__', { value: \(build) })
             Object.defineProperty(window, '__SUBRELAY_SESSION__', { value: '\(session)' })
         }
         """

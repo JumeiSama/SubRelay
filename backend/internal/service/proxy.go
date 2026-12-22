@@ -45,7 +45,7 @@ func (p *Proxy) IsExpired(now time.Time) bool {
 var DesktopCoreBlocked atomic.Bool
 
 func (p *Proxy) URL() string {
-	if DesktopCoreBlocked.Load() && p.Host == "127.0.0.1" && p.Username == "desktop" && p.Port >= 31000 && p.Port < 33000 {
+	if !p.DesktopAllowed() {
 		return "http://127.0.0.1:0"
 	}
 	u := &url.URL{

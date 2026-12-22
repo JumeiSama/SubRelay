@@ -67,7 +67,7 @@
             </button>
             <button
               @click="openBatchDelete"
-              :disabled="selectedCount === 0"
+              :disabled="!deletableIds.length"
               class="btn btn-danger"
               :title="t('admin.proxies.batchDeleteAction')"
             >
@@ -340,7 +340,9 @@
                 <Icon v-else name="shield" size="sm" />
                 <span class="text-xs">{{ t('admin.proxies.qualityCheck') }}</span>
               </button>
+              <span v-if="isManaged(row)" class="text-xs text-gray-500" title="请在上方订阅中选择节点并停用">订阅托管</span>
               <button
+                v-else
                 @click="handleEdit(row)"
                 class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-primary-600 dark:hover:bg-dark-700 dark:hover:text-primary-400"
               >
@@ -348,6 +350,7 @@
                 <span class="text-xs">{{ t('common.edit') }}</span>
               </button>
               <button
+                v-if="!isManaged(row)"
                 @click="handleDelete(row)"
                 class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400"
               >
@@ -832,7 +835,7 @@
     <ConfirmDialog
       :show="showBatchDeleteDialog"
       :title="t('admin.proxies.batchDelete')"
-      :message="t('admin.proxies.batchDeleteConfirm', { count: selectedCount })"
+      :message="t('admin.proxies.batchDeleteConfirm', { count: deletableIds.length })"
       :confirm-text="t('common.delete')"
       :cancel-text="t('common.cancel')"
       :danger="true"
@@ -1223,6 +1226,7 @@ const loadProxies = async () => {
       return
     }
     proxies.value = response.items
+    for (const proxy of response.items) if (isManaged(proxy)) managedIds.value.add(proxy.id)
     pagination.total = response.total
     pagination.pages = response.pages
   } catch (error) {
@@ -1969,8 +1973,13 @@ const handleDelete = (proxy: Proxy) => {
   showDeleteDialog.value = true
 }
 
+// 同一份选择仍可批量测速。跨页保留托管标记，删除按钮、确认数量和请求都排除托管 ID。
+const managedIds = ref(new Set<number>())
+const isManaged = (p: Proxy) => isDesktop && p.host === '127.0.0.1' &&
+  p.username === 'desktop' && p.port >= 31000 && p.port < 33000
+const deletableIds = computed(() => [...selectedProxyIds.value].filter(id => !managedIds.value.has(id)))
 const openBatchDelete = () => {
-  if (selectedCount.value === 0) {
+  if (!deletableIds.value.length) {
     return
   }
   showBatchDeleteDialog.value = true
@@ -1993,7 +2002,7 @@ const confirmDelete = async () => {
 }
 
 const confirmBatchDelete = async () => {
-  const ids = Array.from(selectedProxyIds.value)
+  const ids = deletableIds.value
   if (ids.length === 0) {
     showBatchDeleteDialog.value = false
     return

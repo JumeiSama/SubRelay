@@ -4,6 +4,8 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -28,6 +30,8 @@ type coreWarnings struct {
 	pending []byte
 	latest  time.Time
 	message string
+	// 部分原生客户端直接使用本地端口。只保留内核生成的 exit-端口号和分类。
+	routes map[int]service.DesktopHealth
 }
 
 func (w *coreWarnings) Write(p []byte) (int, error) {
@@ -67,13 +71,50 @@ func (w *coreWarnings) Write(p []byte) (int, error) {
 		}
 		w.latest = time.Now()
 		w.message = summary
+		if _, target, ok := strings.Cut(text, "[TCP] dial exit-"); ok {
+			prefix, _, _ := strings.Cut(target, " ")
+			if port, err := strconv.Atoi(prefix); err == nil && port >= 31000 && port < 33000 {
+				if w.routes == nil {
+					w.routes = make(map[int]service.DesktopHealth)
+				}
+				h := w.routes[port]
+				if w.latest.UnixMilli()-h.Failed > 60000 {
+					h.Failures = 0
+				}
+				h.Failures++
+				h.Failed = w.latest.UnixMilli()
+				h.Cause = summary
+				w.routes[port] = h
+			}
+		}
 	}
 	return n, nil
+}
+
+// 原生内核告警常和网关错误对应同一次连接，不累加两者的次数。
+// 一旦网关重新连通，或独立告警超过一分钟，就不再用旧告警判断当前状态。
+func (e *engine) portHealth(port int) service.DesktopHealth {
+	h := service.DesktopPortHealth(port)
+	if e.warnings == nil {
+		return h
+	}
+	e.warnings.mu.Lock()
+	warning := e.warnings.routes[port]
+	e.warnings.mu.Unlock()
+	if warning.Failed > h.Success && time.Since(time.UnixMilli(warning.Failed)) < time.Minute {
+		h.Cause = warning.Cause
+		h.Failures = max(h.Failures, warning.Failures)
+		h.Failed = max(h.Failed, warning.Failed)
+	}
+	return h
 }
 
 func (e *engine) notice() string {
 	if !e.alive() && len(e.Ports) > 0 {
 		return "内核未运行，托管端口已阻断，可尝试重启内核"
+	}
+	if len(e.monitor.conflicts) > 0 {
+		return fmt.Sprintf("端口 %v 被占用，已单独阻断，释放后自动恢复", e.monitor.conflicts)
 	}
 	if e.monitor.failures > 0 {
 		return "本机入口未响应，正在复检"
@@ -101,19 +142,19 @@ func coreCommand(ctx context.Context, config string, check bool) *exec.Cmd {
 }
 
 // 先在单独的文件中校验。候选内容不合规时保留当前内核和原来的配置文件。
+func pendingCorePath() string { return filepath.Join(os.Getenv("DATA_DIR"), "core.check") }
+
 func validateCore(cfg []byte) error {
-	dir := os.Getenv("DATA_DIR")
-	pending := filepath.Join(dir, "core.check")
+	pending := pendingCorePath()
 	if err := os.WriteFile(pending, cfg, 0600); err != nil {
 		return err
 	}
-	defer os.Remove(pending)
 	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
 	defer cancel()
 	if coreCommand(ctx, "core.check", true).Run() != nil {
 		return errors.New("Mihomo 配置校验失败")
 	}
-	return os.Rename(pending, filepath.Join(dir, "core.next"))
+	return nil
 }
 
 // 不携带认证信息，请求应在本机被 HTTP 代理以 407 拦截。这样可区分真正
@@ -165,13 +206,18 @@ func ownsCorePorts(pid int, ports []int) error {
 
 // 本地端口必须先由旧实例释放。整个切换期间保持托管线路阻断，避免受保护的账号
 // 直连或使用其他程序抢占的端口。退出等待和新实例启动共用 engine 锁。
-func (e *engine) launch(s feedState, n int) error {
+func (e *engine) launch(s feedState, n int, digest [sha256.Size]byte) error {
 	service.DesktopCoreBlocked.Store(true)
+	service.DesktopCoreGeneration.Add(1)
 	e.stop()
 	e.feedState = s
 	e.warnings = nil
 	e.monitor.failures = 0
 	e.monitor.ports = nil
+	e.monitor.conflicts = nil
+	e.monitor.unresponsive = make(map[int]int)
+	e.monitor.checked = make(map[int]time.Time)
+	e.monitor.cursor = 0
 	if len(s.Ports) == 0 {
 		e.status = "尚未导入订阅"
 		if len(s.Feeds) > 0 {
@@ -183,12 +229,28 @@ func (e *engine) launch(s feedState, n int) error {
 	for _, port := range s.Ports {
 		ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))
 		if err != nil {
-			return fmt.Errorf("本机端口 %d 已被占用，已阻断托管线路", port)
+			e.monitor.conflicts = append(e.monitor.conflicts, port)
+			continue
 		}
 		ln.Close()
 		e.monitor.ports = append(e.monitor.ports, port)
 	}
 	sort.Ints(e.monitor.ports)
+	sort.Ints(e.monitor.conflicts)
+	if len(e.monitor.ports) == 0 {
+		return fmt.Errorf("本机端口 %v 已被占用，已阻断托管线路", e.monitor.conflicts)
+	}
+	if len(e.monitor.conflicts) > 0 {
+		// 只裁剪运行副本中的监听器，保留持久化订阅、账号引用和原始配置摘要。
+		// 因此刷新同一来源时不会反复重启可用的节点，端口释放后再恢复完整配置。
+		if err := excludeListeners(e.monitor.conflicts); err != nil {
+			return err
+		}
+	}
+	// 到此已有完整的持久订阅与一致的数据库记录，失败时由监控从订阅副本重试。
+	if err := os.Rename(pendingCorePath(), filepath.Join(os.Getenv("DATA_DIR"), "core.next")); err != nil {
+		return errors.New("内核运行文件无法替换，请检查磁盘和权限")
+	}
 	cmd := coreCommand(context.Background(), "core.next", false)
 	e.warnings = &coreWarnings{}
 	cmd.Stdout = e.warnings
@@ -205,6 +267,7 @@ func (e *engine) launch(s feedState, n int) error {
 	go func() {
 		_ = cmd.Wait()
 		gate.Lock()
+		service.DesktopCoreGeneration.Add(1)
 		service.DesktopCoreBlocked.Store(true)
 		close(done)
 		gate.Unlock()
@@ -228,8 +291,17 @@ func (e *engine) launch(s feedState, n int) error {
 	if !e.alive() {
 		return errors.New("内核启动失败")
 	}
+	// 所有入口都经过应答与归属检查后，才允许后续同步复用本次进程。
+	e.activeConfig = digest
+	service.PublishDesktopRoutes(s.Password, e.monitor.ports)
+	for _, port := range e.monitor.ports {
+		e.monitor.checked[port] = time.Now()
+	}
 	service.DesktopCoreBlocked.Store(false)
 	e.status = fmt.Sprintf("已启用 %d 个节点", n)
+	if len(e.monitor.conflicts) > 0 {
+		e.status += fmt.Sprintf(" · %d 个端口冲突", len(e.monitor.conflicts))
+	}
 	if blocked := len(s.Ports) - n; blocked > 0 {
 		e.status += fmt.Sprintf(" · 已阻断 %d 个失效节点", blocked)
 	}
@@ -248,23 +320,66 @@ func (e *engine) restart(reason string) error {
 	if err != nil {
 		return err
 	}
+	defer os.Remove(pendingCorePath())
 	if err := validateCore(cfg); err != nil {
 		return err
 	}
-	if err := e.launch(state, n); err != nil {
+	if err := e.launch(state, n, sha256.Sum256(cfg)); err != nil {
 		e.status = err.Error()
 		return err
 	}
 	e.monitor.lastRestart = time.Now().Format("15:04:05") + " · " + reason + "完成"
+	e.monitor.history = append([]string{e.monitor.lastRestart}, e.monitor.history...)
+	if len(e.monitor.history) > 8 {
+		e.monitor.history = e.monitor.history[:8]
+	}
 	return nil
 }
 
+// 操作已经通过内核校验的 JSON，只过滤监听器，透传原始出站参数，避免数字精度变化。
+func excludeListeners(conflicts []int) error {
+	path := pendingCorePath()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	var config map[string]json.RawMessage
+	var listeners []json.RawMessage
+	if json.Unmarshal(data, &config) != nil || json.Unmarshal(config["listeners"], &listeners) != nil {
+		return errors.New("无法读取内核配置")
+	}
+	keep := listeners[:0]
+	for _, raw := range listeners {
+		var entry struct{ Port int }
+		if json.Unmarshal(raw, &entry) != nil {
+			return errors.New("无法读取代理端口")
+		}
+		idx := sort.SearchInts(conflicts, entry.Port)
+		if idx == len(conflicts) || conflicts[idx] != entry.Port {
+			keep = append(keep, raw)
+		}
+	}
+	config["listeners"], err = json.Marshal(keep)
+	if err != nil {
+		return err
+	}
+	data, err = json.Marshal(config)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(path, data, 0600)
+}
+
 type coreMonitor struct {
-	ports       []int
-	cursor      int
-	failures    int
-	attempts    []time.Time
-	lastRestart string
+	conflicts    []int
+	unresponsive map[int]int
+	checked      map[int]time.Time
+	history      []string
+	ports        []int
+	cursor       int
+	failures     int
+	attempts     []time.Time
+	lastRestart  string
 }
 
 func (m *coreMonitor) allow(now time.Time) bool {
@@ -278,8 +393,58 @@ func (m *coreMonitor) allow(now time.Time) bool {
 	return true
 }
 
-// 每轮仅探测一个托管端口，失败后复查同一端口。上游网络超时与进程健康分开判断，
-// 不能因个别节点不可用而断开所有账号的请求。
+// 每轮至少顺序覆盖 24 个入口，另留 8 个位置给复检、最近活动或报错的节点。
+// 最多 16 个并发，避免大订阅耗尽文件描述符；故障按端口累计，不能把两次不同
+// 入口的偶发超时合并为内核故障。只检查本机 407，不会向真实上游发送探测。
+func (e *engine) checkBatch(now time.Time) bool {
+	m := &e.monitor
+	batch := make(map[int]bool)
+	for port := range m.unresponsive {
+		if len(batch) < 8 {
+			batch[port] = true
+		}
+	}
+	for i := 0; i < len(m.ports) && len(batch) < 8; i++ {
+		p := m.ports[(m.cursor+i)%len(m.ports)]
+		h := e.portHealth(p)
+		if max(h.Success, h.Failed) > m.checked[p].UnixMilli() {
+			batch[p] = true
+		}
+	}
+	for i := 0; i < min(24, len(m.ports)); i++ {
+		batch[m.ports[m.cursor%len(m.ports)]] = true
+		m.cursor = (m.cursor + 1) % len(m.ports)
+	}
+	type result struct {
+		port int
+		ok   bool
+	}
+	answers := make(chan result, len(batch))
+	slots := make(chan struct{}, 16)
+	for port := range batch {
+		slots <- struct{}{}
+		go func(p int) {
+			answers <- result{p, coreResponds(p, 650*time.Millisecond)}
+			<-slots
+		}(port)
+	}
+	restart := false
+	for range batch {
+		r := <-answers
+		if r.ok {
+			delete(m.unresponsive, r.port)
+			m.checked[r.port] = now
+			continue
+		}
+		m.unresponsive[r.port]++
+		if m.unresponsive[r.port] >= 2 {
+			restart = true
+		}
+	}
+	m.failures = len(m.unresponsive)
+	return restart
+}
+
 func (e *engine) checkCore(now time.Time, woke bool) {
 	if len(e.Ports) == 0 {
 		return
@@ -287,26 +452,36 @@ func (e *engine) checkCore(now time.Time, woke bool) {
 	m := &e.monitor
 	reason := "异常退出后重启"
 	if e.alive() && len(m.ports) > 0 {
-		if coreResponds(m.ports[m.cursor%len(m.ports)], 850*time.Millisecond) {
-			m.cursor = (m.cursor + 1) % len(m.ports)
-			m.failures = 0
-			if !woke {
-				return
-			}
-			reason = "唤醒后重连"
-		} else {
-			m.failures++
-			if m.failures < 2 {
-				return
-			}
+		switch {
+		case e.checkBatch(now):
 			reason = "入口无响应后重启"
+		case woke:
+			reason = "唤醒后重连"
+		default:
+			// 冲突持续期间不重启。仅在确认至少一个端口空闲后尝试一次恢复。
+			if !m.released() {
+				return
+			}
+			reason = "冲突解除后恢复"
 		}
+	} else if len(m.ports) == 0 && len(m.conflicts) > 0 && !m.released() {
+		return
 	}
 	if m.allow(now) {
 		if err := e.restart(reason); err != nil {
 			e.status = err.Error()
 		}
 	}
+}
+func (m *coreMonitor) released() bool {
+	for _, p := range m.conflicts {
+		ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", p))
+		if err == nil {
+			ln.Close()
+			return true
+		}
+	}
+	return false
 }
 
 func (e *engine) watch(closed <-chan struct{}) {
