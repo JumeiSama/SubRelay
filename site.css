@@ -1,7 +1,7 @@
 :root {
-  --ink: #101c3b;
+  --ink: #171b27;
   --sub: #475874;
-  --blue: #294dcd;
+  --blue: #3647c7;
   --pane: #fff;
   --rule: #dce4f4;
   --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -11,7 +11,7 @@
 }
 * { box-sizing: border-box }
 body, figure, h1, h2, h3, p { margin: 0 }
-body { background: #f9fbff }
+body { background: #fafbfe }
 a { color: inherit; text-decoration: none }
 button { color: inherit; background: none; border: 0; padding: 0; font: inherit }
 a:focus-visible, button:focus-visible { outline: 3px solid #3868eb; outline-offset: 4px }
@@ -28,7 +28,7 @@ code, pre { font-family: var(--mono) }
 .sky {
   background: url(waves.svg) center bottom / 100% 96% no-repeat,
     radial-gradient(ellipse at 83% 40%, #d6e0ff, transparent 55%),
-    linear-gradient(#f3f7ff 0%, #eef4ff 60%, #f9fbff);
+    linear-gradient(#f3f7ff 0%, #eef4ff 60%, #fafbfe);
 }
 header, .brand, .repo, nav, .line, .actions, .bar, .endpoint, .version { display: flex; align-items: center }
 header, .line { justify-content: space-between; gap: 1rem }
@@ -92,7 +92,7 @@ figcaption { font-size: .8rem; text-align: center; margin-top: 18px }
 .features p, li p, .end p { margin-top: 8px }
 #lan { border-bottom: 1px solid var(--rule) }
 #lan p { margin-block: 16px }
-#lan figure { width: min(100%, 449px); margin: 0 auto }
+#lan figure { width: min(100%, 448px); margin: 0 auto }
 #lan figure a { border-radius: 5% / 7% }
 .guide { background: #edf2fc; padding-block: 80px }
 .split { display: grid; grid-template-columns: .95fr 1.05fr; gap: 7%; align-items: center }
@@ -164,5 +164,31 @@ footer { border-top: 1px solid var(--rule); padding-block: 25px; font-size: .88r
   a, .provider svg, .actions > a span { transition: none !important }
 }
 @media (prefers-reduced-transparency: reduce) {
-  .demo, .repo { background: white }
+  .demo, .repo { background: var(--pane) }
+}
+
+/* 官网保留交互演示的分层，在深色下使用与桌面列表相近的中性表面。
+   图表用原来的系列颜色，文字、图标和分隔线独立调整以保持可读性。 */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ink: #f2f4fb;
+    --sub: #bec5d6;
+    --blue: #aab4ff;
+    --pane: #22252e;
+    --rule: #373c47;
+  }
+  body { background: #14161b }
+  .sky { background: radial-gradient(ellipse at 80% 36%, #252c49, transparent 58%), #14161b }
+  em { background: none; -webkit-text-fill-color: currentColor }
+  .repo, .demo { background: var(--pane); border-color: #424958 }
+  .demo { box-shadow: 0 20px 55px #070a123d }
+  .bar { border-color: var(--rule) }
+  #providers { background: #191b21 }
+  .provider img[src="openai.svg"] { filter: brightness(0) invert(1) }
+  .features article, .version span { border-color: var(--rule) }
+  .guide, .end { background: #1b1e26 }
+  .sample { background: #121721 }
+  li::before { background: #2b3041 }
+  .static-link, .static-link:hover { background: #354dcc; color: white }
+  figure a { box-shadow: 0 0 0 1px var(--rule), 0 16px 48px #0003 }
 }

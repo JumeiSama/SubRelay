@@ -26,6 +26,11 @@ function selectModel(index) {
 }
 
 // 复用桌面版的控件。只从页面读取演示地址和下载链接，演示的开关不会调用管理接口。
+// 玻璃控件通过根节点识别外观。页面跟随系统，截图预览仍可独立切换。
+const scheme = matchMedia('(prefers-color-scheme: dark)')
+const syncAppearance = () => document.documentElement.classList.toggle('dark', scheme.matches)
+syncAppearance()
+scheme.addEventListener('change', syncAppearance)
 const mount = selector => window.SubRelayGlass.mount(document.querySelector(selector))
 for (const selector of ['#download', '#again']) {
   const href = document.querySelector(selector + ' a').href
@@ -94,8 +99,9 @@ function tabs(id, label, names, initial, select) {
   change(String(initial))
 }
 tabs('#models', '选择接口示例', ['GPT','Claude','Gemini'], 0, selectModel)
-tabs('#mode', '控制台截图外观', ['浅色','深色'], Number(matchMedia('(prefers-color-scheme: dark)').matches), index => {
-  const src = index ? 'console-dark.png' : 'console-light.png'
+tabs('#mode', '控制台截图外观', ['浅色','深色'], Number(scheme.matches), index => {
+  // 复用 HTML 中的版本参数，避免切换外观时读到旧版本的缓存图。
+  const src = document.querySelector('#shot').src.replace(/console-(light|dark)\.png/, index ? 'console-dark.png' : 'console-light.png')
   document.querySelector('#shot').src = src
   document.querySelector('#full').href = src
 })
