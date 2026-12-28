@@ -306,7 +306,7 @@ func TestDesktopMihomoHealthSummary(t *testing.T) {
 		t.Fatalf("摘要错误 %v", summary)
 	}
 	state := e.healthSnapshot("", false)
-	if lost := state["missing"].([]int); len(lost) != 1 || lost[0] != 31000 {
+	if lost, ok := state["missing"].([]int); !ok || len(lost) != 1 || lost[0] != 31000 {
 		t.Fatal("缺少已绑定失效端口")
 	}
 }

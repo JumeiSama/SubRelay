@@ -221,7 +221,7 @@ namespace SubRelay
                 Thread.Sleep(200);
             }
 
-            // 仅向本次 Go 服务传入密码和会话。独占 stdin 管道用于关闭时发 EOF，
+            // 仅向本次 Go 服务传入密码和会话。独占 stdin 管道用于发送停止信号，
             // 避免开放额外的管理端口，也不向命令行或 WebView2 进程传递密钥。
             Log("Starting gateway on " + apiPort);
             var backend = Command("sub2api.exe", "");
@@ -319,8 +319,29 @@ namespace SubRelay
             {
                 if (api != null && !api.HasExited)
                 {
-                    api.StandardInput.Close();
-                    if (!api.WaitForExit(20000) || api.ExitCode != 0) throw new IOException();
+                    // 主动发送一个字节，避免只能依赖所有继承的写端关闭。即使网关已在退出中
+                    // 导致写入失败，也要等待它真正结束，再依次让 Redis 和 PostgreSQL 落盘。
+                    Trace("requesting gateway shutdown");
+                    try
+                    {
+                        api.StandardInput.BaseStream.WriteByte(1);
+                        api.StandardInput.BaseStream.Flush();
+                    }
+                    catch (IOException) { Trace("gateway pipe already closed"); }
+                    finally
+                    {
+                        try { api.StandardInput.Close(); } catch (IOException) { }
+                    }
+                    // HTTP 排空最多 5 秒，启动时的后台同步单次可持续 30 秒。
+                    // 为调度和数据库清理留出余量，超时仍是错误，不允许假报重启成功。
+                    if (!api.WaitForExit(65000))
+                    {
+                        Log("Gateway shutdown timed out");
+                        api.Kill();
+                        if (!api.WaitForExit(5000)) throw new TimeoutException();
+                        throw new IOException();
+                    }
+                    if (api.ExitCode != 0) throw new IOException();
                 }
             }
             catch (Exception error) { ok = false; Log("Gateway did not stop cleanly"); Trace(FailureCode(error)); }

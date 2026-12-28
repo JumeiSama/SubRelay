@@ -7,7 +7,6 @@ import (
 	_ "embed"
 	"errors"
 	"flag"
-	adminhandler "github.com/Wei-Shaw/sub2api/internal/handler/admin"
 	"io"
 	"log"
 	"net/http"
@@ -21,6 +20,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/Wei-Shaw/sub2api/internal/desktopprofile"
 	"github.com/Wei-Shaw/sub2api/internal/handler"
+	adminhandler "github.com/Wei-Shaw/sub2api/internal/handler/admin"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
 	"github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/Wei-Shaw/sub2api/internal/setup"
@@ -141,6 +141,13 @@ func runSetupServer() {
 	}
 }
 
+// Windows 的私有控制管道只传一个停止信号。收到一个字节就能开始排空，
+// 无需等待其他进程释放可能继承的写端。启动器异常退出产生的 EOF 也表示停止。
+func waitForDesktopStop(pipe io.Reader) {
+	var stop [1]byte
+	_, _ = io.ReadFull(pipe, stop[:])
+}
+
 func runMainServer() {
 	cfg, err := config.LoadForBootstrap()
 	if err != nil {
@@ -195,7 +202,7 @@ func runMainServer() {
 	// 让正常退出与父进程消失都能走相同的 HTTP 排空和内核清理流程。
 	if cfg.LocalDesktop && os.Getenv("SUBRELAY_STOP_ON_EOF") == "1" {
 		go func() {
-			_, _ = io.Copy(io.Discard, os.Stdin)
+			waitForDesktopStop(os.Stdin)
 			quit <- os.Interrupt
 		}()
 	}

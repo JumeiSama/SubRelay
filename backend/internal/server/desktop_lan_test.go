@@ -48,7 +48,11 @@ func (q *lanTestQueue) Close() error { return nil }
 
 func TestDesktopLANAcceptAndDisconnect(t *testing.T) {
 	q := &lanTestQueue{}
-	var clients []net.Conn
+	// net.Pipe 的地址不是 TCP。该连接应关闭，后面的合法对端仍能被接受。
+	unknown, rejected := net.Pipe()
+	t.Cleanup(func() { _ = rejected.Close() })
+	q.queue = append(q.queue, unknown)
+	clients := []net.Conn{rejected}
 	for _, addr := range []string{"192.168.2.2", "203.0.113.2", "127.0.0.1", "192.168.1.2"} {
 		server, client := net.Pipe()
 		t.Cleanup(func() { _ = client.Close() })

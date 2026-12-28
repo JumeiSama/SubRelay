@@ -63,7 +63,13 @@ func (l *lanListener) Accept() (net.Conn, error) {
 		if err != nil {
 			return nil, err
 		}
-		peer := conn.RemoteAddr().(*net.TCPAddr).AddrPort().Addr().Unmap()
+		// 来源必须是底层 TCP 地址，无法核对的连接与网段外连接一律拒绝。
+		remote, ok := conn.RemoteAddr().(*net.TCPAddr)
+		if !ok || remote == nil {
+			_ = conn.Close()
+			continue
+		}
+		peer := remote.AddrPort().Addr().Unmap()
 		if !peer.IsPrivate() || !l.address.Prefix.Contains(peer) {
 			_ = conn.Close()
 			continue

@@ -66,3 +66,9 @@ jobs:
             Invoke-SubRelaySmoke '--smoke-test'
           }
           if ($appExit -ne 0) { throw "SubRelay failed with exit code $appExit" }
+          # 同一份已解压的程序在独立目录再做一次纯 Windows 备份恢复，覆盖连续启停。
+          if ($sample) {
+            Remove-Item Env:SUBRELAY_SMOKE_MAC_SAMPLE
+            Invoke-SubRelaySmoke '--smoke-headless'
+            if ($appExit -ne 0) { throw "Windows round trip failed with exit code $appExit" }
+          }
