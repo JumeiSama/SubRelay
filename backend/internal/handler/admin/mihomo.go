@@ -138,7 +138,7 @@ func fetchFeed(raw string) (string, error) {
 	if err != nil {
 		return "", bad
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 	data, err := io.ReadAll(io.LimitReader(res.Body, 4<<20+1))
 	if err != nil || res.StatusCode != 200 || len(data) > 4<<20 {
 		return "", bad
@@ -231,7 +231,9 @@ func makeConfig(s *feedState) ([]byte, int, error) {
 	// 只要实际端口、凭据和出站内容相同，就不会因为顺序变化中断进行中的流。
 	for _, entries := range [][]nodeMap{listeners, proxies} {
 		sort.Slice(entries, func(i, j int) bool {
-			return entries[i]["name"].(string) < entries[j]["name"].(string)
+			a, _ := entries[i]["name"].(string)
+			b, _ := entries[j]["name"].(string)
+			return a < b
 		})
 	}
 	b, err := json.Marshal(nodeMap{"mode": "rule", "log-level": "warning", "tcp-concurrent": true, "authentication": []string{"desktop:" + s.Password}, "listeners": listeners, "proxies": proxies, "rules": []string{"MATCH,REJECT"}})
@@ -315,7 +317,7 @@ func (e *engine) apply(s feedState, svc service.AdminService) error {
 		}
 	}
 	// 配置校验不覆盖运行文件，事务失败后重启仍可使用原始配置。
-	defer os.Remove(pendingCorePath())
+	defer func() { _ = os.Remove(pendingCorePath()) }()
 	if err = validateCore(cfg); err != nil {
 		return err
 	}
@@ -400,8 +402,8 @@ func saveDesktopState(s feedState, db service.DesktopPortCommitter, removed []in
 	if err != nil && !absent {
 		return nil, errors.New("无法读取原订阅文件")
 	}
-	defer os.Remove(temp)
-	if err = os.WriteFile(temp, data, 0600); err != nil {
+	defer func() { _ = os.Remove(temp) }()
+	if err = os.WriteFile(temp, data, 0600); err != nil { //nolint:gosec // G703: 位置由当前数据库的严格名称白名单与固定文件名决定，订阅内容不能提供路径。
 		return nil, errors.New("无法写入订阅临时文件")
 	}
 	installed := false
@@ -421,7 +423,7 @@ func saveDesktopState(s feedState, db service.DesktopPortCommitter, removed []in
 		var rollback error
 		if absent {
 			rollback = os.Remove(file)
-		} else if rollback = os.WriteFile(temp, old, 0600); rollback == nil {
+		} else if rollback = os.WriteFile(temp, old, 0600); rollback == nil { //nolint:gosec // G703: 还原到同一白名单目录下的固定临时文件。
 			rollback = os.Rename(temp, file)
 		}
 		if rollback != nil {
@@ -589,8 +591,7 @@ func (s feedState) change(req feedRequest) (feedState, error) {
 					continue
 				}
 				ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))
-				if err == nil {
-					ln.Close()
+				if err == nil && ln.Close() == nil {
 					ports[key] = port
 					break
 				}
@@ -677,7 +678,7 @@ func (h *ProxyHandler) syncFeed(req feedRequest) string {
 	}
 	var s feedState
 	if err == nil {
-		s, err = core.feedState.change(req)
+		s, err = core.change(req)
 	}
 	if err == nil {
 		// 勾选中可能包含已处于目标状态的节点，重复提交不应打断现有连接。

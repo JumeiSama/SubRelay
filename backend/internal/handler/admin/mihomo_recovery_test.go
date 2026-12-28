@@ -54,8 +54,12 @@ func TestDesktopMihomoRecovery(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer other.Close()
-		if ownsCorePorts(pid, []int{port, other.Addr().(*net.TCPAddr).Port}) == nil {
+		defer func() { _ = other.Close() }()
+		otherAddr, ok := other.Addr().(*net.TCPAddr)
+		if !ok {
+			t.Fatal("未获得测试 TCP 端口")
+		}
+		if ownsCorePorts(pid, []int{port, otherAddr.Port}) == nil {
 			t.Fatal("错误接纳其他进程的端口")
 		}
 	}
@@ -83,7 +87,9 @@ func TestDesktopMihomoRecovery(t *testing.T) {
 	e.checkCore(now, true)
 	verify("唤醒后重连")
 	// 远端超时不应触发全体节点重启。
-	e.warnings.Write([]byte("[TCP] dial exit-1 error: edge.example:80 connect error: dial tcp 192.0.2.1:80: i/o timeout\n"))
+	if _, err := e.warnings.Write([]byte("[TCP] dial exit-1 error: edge.example:80 connect error: dial tcp 192.0.2.1:80: i/o timeout\n")); err != nil {
+		t.Fatal(err)
+	}
 	e.checkCore(now.Add(10*time.Second), false)
 	if e.cmd.Process.Pid != pid || !strings.Contains(e.notice(), "上游连接超时") {
 		t.Fatal("错误判断为本地故障")
@@ -103,7 +109,7 @@ func TestDesktopMihomoRecovery(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer ln.Close()
+	defer func() { _ = ln.Close() }()
 	if e.restart("手动重启") != nil || !e.alive() || proxy.URL() != "http://127.0.0.1:0" || !coreResponds(e.Ports[e.Feeds[0].key("B")], time.Second) {
 		t.Fatal("冲突端口未阻断")
 	}
@@ -112,7 +118,9 @@ func TestDesktopMihomoRecovery(t *testing.T) {
 	if e.cmd.Process.Pid != pid {
 		t.Fatal("端口仍被占用时不应中断其他线路")
 	}
-	ln.Close()
+	if err := ln.Close(); err != nil {
+		t.Fatal(err)
+	}
 	e.checkCore(now.Add(40*time.Second), false)
 	verify("冲突解除")
 }
@@ -180,12 +188,16 @@ func TestDesktopMihomoMonitor(t *testing.T) {
 		t.Fatal("唤醒后不应打开已关闭的线路")
 	}
 	for _, part := range []string{"[TCP] dial exit-1 --> private.example error: dial tcp ", "192.0.2.5:123: i/o timeout\n"} {
-		e.warnings.Write([]byte(part))
+		if _, err := e.warnings.Write([]byte(part)); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if v := e.notice(); !strings.Contains(v, "超时") || strings.Contains(v, "private") || strings.Contains(v, "192.") {
 		t.Fatal("警告分类或脱敏失败")
 	}
-	e.warnings.Write([]byte("[TCP] dial exit-31001 --> private.example error: connect: connection refused\n"))
+	if _, err := e.warnings.Write([]byte("[TCP] dial exit-31001 --> private.example error: connect: connection refused\n")); err != nil {
+		t.Fatal(err)
+	}
 	if health := e.portHealth(31001); health.Failures != 1 || !strings.Contains(health.Cause, "拒绝") || strings.Contains(health.Cause, "private") {
 		t.Fatal("单端口上游分类错误", health)
 	}

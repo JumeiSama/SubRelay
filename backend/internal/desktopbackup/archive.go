@@ -123,7 +123,7 @@ func seal(contents archive, password string) ([]byte, error) {
 		return nil, ErrTooLarge
 	}
 	// 文件头也受认证，密码和派生密钥均不写入文件。密文之前仅有格式标识和随机盐。
-	return aead.Seal(header, nil, plain, header), nil
+	return aead.Seal(header, nil, plain, header), nil //nolint:gosec // G407: NewGCMWithRandomNonce 要求传 nil，标准库为每次 Seal 生成独立随机 nonce。
 }
 
 // Open 在任何数据库写入前验证整个迁移包。相同的失败提示不泄露哪部分凭据有误。

@@ -136,7 +136,7 @@ func coreCommand(ctx context.Context, config string, check bool) *exec.Cmd {
 	if check {
 		args = append([]string{"-t"}, args...)
 	}
-	cmd := exec.CommandContext(ctx, os.Getenv("MIHOMO_BIN"), args...)
+	cmd := exec.CommandContext(ctx, os.Getenv("MIHOMO_BIN"), args...) //nolint:gosec // G702: 启动器指定包内二进制与数据目录，参数为固定配置文件名，不接受订阅或请求中的命令。
 	prepareCoreCommand(cmd, dir)
 	return cmd
 }
@@ -152,7 +152,7 @@ func validateCore(cfg []byte) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
 	defer cancel()
 	if coreCommand(ctx, "core.check", true).Run() != nil {
-		return errors.New("Mihomo 配置校验失败")
+		return errors.New("无法通过 Mihomo 配置校验")
 	}
 	return nil
 }
@@ -164,7 +164,7 @@ func coreResponds(port int, wait time.Duration) bool {
 	if err != nil {
 		return false
 	}
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 	if conn.SetDeadline(time.Now().Add(wait)) != nil {
 		return false
 	}
@@ -228,11 +228,10 @@ func (e *engine) launch(s feedState, n int, digest [sha256.Size]byte) error {
 	}
 	for _, port := range s.Ports {
 		ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))
-		if err != nil {
+		if err != nil || ln.Close() != nil {
 			e.monitor.conflicts = append(e.monitor.conflicts, port)
 			continue
 		}
-		ln.Close()
 		e.monitor.ports = append(e.monitor.ports, port)
 	}
 	sort.Ints(e.monitor.ports)
@@ -248,7 +247,7 @@ func (e *engine) launch(s feedState, n int, digest [sha256.Size]byte) error {
 		}
 	}
 	// 到此已有完整的持久订阅与一致的数据库记录，失败时由监控从订阅副本重试。
-	if err := os.Rename(pendingCorePath(), filepath.Join(os.Getenv("DATA_DIR"), "core.next")); err != nil {
+	if err := os.Rename(pendingCorePath(), filepath.Join(os.Getenv("DATA_DIR"), "core.next")); err != nil { //nolint:gosec // G703: 仅在启动器指定的数据目录中替换固定的 core.check 与 core.next。
 		return errors.New("内核运行文件无法替换，请检查磁盘和权限")
 	}
 	cmd := coreCommand(context.Background(), "core.next", false)
@@ -320,7 +319,7 @@ func (e *engine) restart(reason string) error {
 	if err != nil {
 		return err
 	}
-	defer os.Remove(pendingCorePath())
+	defer func() { _ = os.Remove(pendingCorePath()) }()
 	if err := validateCore(cfg); err != nil {
 		return err
 	}
@@ -476,8 +475,7 @@ func (e *engine) checkCore(now time.Time, woke bool) {
 func (m *coreMonitor) released() bool {
 	for _, p := range m.conflicts {
 		ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", p))
-		if err == nil {
-			ln.Close()
+		if err == nil && ln.Close() == nil {
 			return true
 		}
 	}

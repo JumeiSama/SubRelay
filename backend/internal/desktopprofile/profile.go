@@ -76,7 +76,7 @@ func (s Selection) Save() error {
 	if err != nil {
 		return err
 	}
-	defer os.Remove(f.Name())
+	defer func() { _ = os.Remove(f.Name()) }()
 	if _, err = f.Write(data); err == nil {
 		err = f.Sync()
 	}
@@ -176,7 +176,7 @@ func resetRestoredCache(ctx context.Context) error {
 		return errors.New("找不到桌面缓存")
 	}
 	client := redis.NewClient(&redis.Options{Addr: net.JoinHostPort("127.0.0.1", strconv.Itoa(int(port))), Password: secret, DB: 1})
-	defer client.Close()
+	defer func() { _ = client.Close() }()
 	return client.FlushDB(ctx).Err()
 }
 

@@ -102,7 +102,9 @@ func TestDesktopMihomoRecycle(t *testing.T) {
 	s := feedState{Ports: map[string]int{"live": 31000, "\x001\x00unused": 31001, "\x001\x00bound": 31002},
 		Feeds: []subscription{{ID: 0, YAML: "proxies: [{name: live, type: http}, {name: added, type: http}]"}}}
 	s.Manual = true
-	makeConfig(&s)
+	if _, _, err := makeConfig(&s); err != nil {
+		t.Fatal(err)
+	}
 	if changed, err := s.reclaim(recycleFixture{}); !changed || err != nil {
 		t.Fatal("unused port not released")
 	}
@@ -190,7 +192,9 @@ func TestDesktopMihomoListeners(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			c.Close()
+			if err := c.Close(); err != nil {
+				t.Fatal(err)
+			}
 		}
 		t.Log(action, e.status)
 	}
@@ -218,7 +222,9 @@ func TestDesktopMihomoListeners(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ln.Close()
+	if err := ln.Close(); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // 多选跨多次筛选后可能包含重复项、已启用节点和仍被引用的端口。

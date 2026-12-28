@@ -69,7 +69,7 @@ func CheckDesktopSubscription(ctx context.Context, db *sql.DB, data []byte) (int
 	if err != nil {
 		return 0, 0, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	for rows.Next() {
 		var p int
 		var valid bool

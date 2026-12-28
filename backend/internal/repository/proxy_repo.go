@@ -875,7 +875,7 @@ func availableDesktopPorts(ctx context.Context, db sqlExecutor, ports []int, pas
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	free := map[int]bool{}
 	for rows.Next() {
 		var port int
@@ -898,7 +898,7 @@ func (r *proxyRepository) CommitDesktopPorts(ctx context.Context, password strin
 	if err != nil {
 		return nil, err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	if _, err = tx.ExecContext(ctx, `SET LOCAL lock_timeout='2s'`); err != nil {
 		return nil, err
 	}
@@ -947,7 +947,7 @@ AND password=$1 AND port=ANY($2::int[])`, password, pq.Array(remove))
 		for rows.Next() {
 			p := service.Proxy{Host: "127.0.0.1", Protocol: "http", Username: "desktop", Password: password}
 			if err := rows.Scan(&p.ID, &p.Port); err != nil {
-				rows.Close()
+				_ = rows.Close()
 				return nil, err
 			}
 			created = append(created, p)
@@ -982,7 +982,7 @@ func (r *proxyRepository) DesktopBindings(ctx context.Context, password string) 
 	if err != nil {
 		return nil, nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	counts := make(map[int]int)
 	var broken []int64
 	for rows.Next() {

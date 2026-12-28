@@ -139,7 +139,7 @@ func (d *desktopTransfer) handle(c *gin.Context) {
 				// 取消已落盘。即便前端此时关闭，也要清理本次未生效的迁移库。
 				db, err := sql.Open("postgres", d.db.DSN())
 				if err == nil {
-					defer db.Close()
+					defer func() { _ = db.Close() }()
 					discardStagedDatabase(db, name)
 				}
 			}
@@ -175,7 +175,7 @@ func (d *desktopTransfer) handle(c *gin.Context) {
 		transferError(c, err)
 		return
 	}
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	if !restore {
 		payload, err := admin.ExportDesktopData(ctx, db, password)
 		if err != nil {
@@ -228,7 +228,7 @@ func (d *desktopTransfer) stage(ctx context.Context, db *sql.DB, s *desktopprofi
 	if err != nil {
 		return nil, err
 	}
-	defer fresh.Close()
+	defer func() { _ = fresh.Close() }()
 	if err = repository.ApplyMigrations(ctx, fresh); err != nil {
 		return nil, err
 	}

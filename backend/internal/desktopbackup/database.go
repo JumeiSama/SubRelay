@@ -66,7 +66,7 @@ func columns(ctx context.Context, tx *sql.Tx, name string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	cols, err := rows.Columns()
 	slices.Sort(cols)
 	return cols, err
@@ -82,7 +82,7 @@ func readTables(ctx context.Context, db *sql.DB, remaining int) (map[string]tabl
 	if err != nil {
 		return nil, err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	result := make(map[string]tableData, len(tables))
 	for _, def := range tables {
 		t, err := readTable(ctx, tx, def, &remaining)
@@ -125,7 +125,7 @@ func readTable(ctx context.Context, tx *sql.Tx, def tableDef, remaining *int) (t
 	if err != nil {
 		return t, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	for rows.Next() {
 		var raw []byte
 		var active bool
@@ -151,7 +151,7 @@ func (s *Snapshot) Restore(ctx context.Context, db *sql.DB) error {
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	if _, err = tx.ExecContext(ctx, "SET LOCAL lock_timeout = '3s'"); err != nil {
 		return err
 	}
@@ -214,7 +214,7 @@ func writeTable(ctx context.Context, tx *sql.Tx, name string, t tableData) error
 		if err != nil {
 			return err
 		}
-		defer stmt.Close()
+		defer func() { _ = stmt.Close() }()
 		args := make([]any, len(cols))
 		for _, row := range t.Rows {
 			var fields []*string
