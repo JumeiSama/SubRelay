@@ -35,7 +35,7 @@ header, .line { justify-content: space-between; gap: 1rem }
 header { height: 96px }
 .brand { font: 720 1.55rem system-ui; letter-spacing: -.05em; gap: 8px; margin-left: -4px }
 nav { gap: clamp(22px, 3.3vw, 52px); font-size: .95rem; font-weight: 550 }
-nav a, .actions > a { display: inline-flex; align-items: center; min-height: 44px }
+nav a, .quick-links a { display: inline-flex; align-items: center; min-height: 44px }
 .repo { gap: 9px; border: 1px solid #14265222; border-radius: 24px; padding: 0 18px; height: 44px; background: #ffffff7a; font: 600 .93rem system-ui }
 .repo:hover { box-shadow: 0 6px 14px #173a8312 }
 .hero { display: grid; grid-template-columns: 1fr 1.03fr; gap: 6%; align-items: center; padding-block: clamp(68px,7vw,115px) clamp(134px,13vw,210px) }
@@ -46,12 +46,11 @@ nav a, .actions > a { display: inline-flex; align-items: center; min-height: 44p
 h1 { margin: 21px 0; font-size: clamp(44px, 5.05vw, 72px); font-weight: 760; line-height: 1.17; letter-spacing: -.03em }
 em { font-style: normal; color: var(--blue); background: linear-gradient(105deg, #215bdb, #5d43cc); background-clip: text; -webkit-text-fill-color: transparent }
 .copy p { max-width: 28em; font-size: clamp(1rem, 1.28vw, 1.15rem); line-height: 1.85; text-wrap: pretty }
-.actions { margin: 32px 0 14px; gap: 26px; font-size: .95rem; font-weight: 600 }
-.actions > a { gap: 9px }
-.actions > a span { transition: translate .22s }
-.actions > a:hover span { translate: 4px }
-#download, #again, .static-link { display: inline-flex; border-radius: 36px; box-shadow: 0 9px 23px #2f57dd36 }
-.static-link { background: var(--blue); color: #fff; line-height: 48px; padding-inline: 24px }
+.actions { flex-wrap: wrap; margin: 32px 0 14px; gap: 14px; font-size: .95rem; font-weight: 600 }
+.quick-links { display: flex; gap: 0 22px; flex-wrap: wrap; margin-top: 6px }
+.download { display: inline-flex; border-radius: 36px; box-shadow: 0 9px 23px #2f57dd36; white-space: nowrap }
+.static-link, .static-link:not([data-glass-host]):hover { background: var(--blue); color: #fff; border-radius: inherit; line-height: 48px; padding-inline: 24px }
+.static-link::before { content: '↓'; margin-right: 8px }
 .demo {
   min-width: 0;
   border: 1px solid white;
@@ -90,7 +89,8 @@ figcaption { font-size: .8rem; text-align: center; margin-top: 18px }
 .features { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 5%; margin-top: 42px }
 .features article { border-top: 1px solid #c3cfeb; padding-top: 22px }
 .features p, li p, .end p { margin-top: 8px }
-#lan { border-bottom: 1px solid var(--rule) }
+#lan, #transfer { border-bottom: 1px solid var(--rule) }
+#transfer h2 + p, .features + p { margin-top: 22px }
 #lan p { margin-block: 16px }
 #lan figure { width: min(100%, 448px); margin: 0 auto }
 #lan figure a { border-radius: 5% / 7% }
@@ -112,6 +112,7 @@ pre strong { color: #ffcf94; font-weight: 400 }
 .sample small { display: block; color: #bdcce3; margin-top: 16px }
 .end { margin-top: 62px; border-radius: 22px; padding: 36px 40px; background: #e9effe }
 .end p { margin-bottom: 12px }
+.end .actions { flex: none; flex-direction: column; margin: 0 }
 footer { border-top: 1px solid var(--rule); padding-block: 25px; font-size: .88rem; color: var(--sub) }
 @media (max-width: 1100px) {
   .wrap { width: 92% }
@@ -123,12 +124,15 @@ footer { border-top: 1px solid var(--rule); padding-block: 25px; font-size: .88r
 @media (max-width: 900px) {
   .wrap { width: min(89%, 630px) }
   nav { gap: 18px }
+  nav a[href="#desktop"] { display: none }
   .sky { background-size: 148% 66%, 100% 100%, 100% 100% }
   .hero, .split, .features { grid-template-columns: minmax(0,1fr); gap: 42px }
   .hero { padding-block: 44px 92px }
   .copy { text-align: center }
   .copy p, .version { margin-inline: auto }
-  .actions { justify-content: center; margin: 24px 0 10px }
+  .actions, .quick-links { justify-content: center }
+  .actions { margin: 24px 0 10px }
+  .end .actions { width: 100%; flex-direction: row }
   h1 { font-size: clamp(39px, 9.8vw, 60px); margin: 18px 0 }
   .features { gap: 24px; margin-top: 30px }
   .title, .end { flex-direction: column; align-items: start }
@@ -159,9 +163,14 @@ footer { border-top: 1px solid var(--rule); padding-block: 25px; font-size: .88r
   figure { margin: 22px -3% 0 }
   figure a { border-radius: 9px }
 }
+/* 窄屏同时保留两个下载入口，避免根据浏览器平台误判用户准备安装的电脑。 */
+@media (max-width: 480px) {
+  .actions, .end .actions { flex-direction: column }
+  .copy small { font-size: .77rem }
+}
 @media (prefers-reduced-motion: reduce) {
   :root { scroll-behavior: auto }
-  a, .provider svg, .actions > a span { transition: none !important }
+  a, .provider svg { transition: none !important }
 }
 @media (prefers-reduced-transparency: reduce) {
   .demo, .repo { background: var(--pane) }
@@ -189,6 +198,6 @@ footer { border-top: 1px solid var(--rule); padding-block: 25px; font-size: .88r
   .guide, .end { background: #1b1e26 }
   .sample { background: #121721 }
   li::before { background: #2b3041 }
-  .static-link, .static-link:hover { background: #354dcc; color: white }
+  .static-link, .static-link:not([data-glass-host]):hover { background: #354dcc }
   figure a { box-shadow: 0 0 0 1px var(--rule), 0 16px 48px #0003 }
 }

@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="color-scheme" content="light dark">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SubRelay｜Mac 本地 AI API 网关与多模型账号池</title>
-<meta name="description" content="在 Apple 芯片 Mac 上管理 GPT、Claude 和 Gemini 账号与 API 密钥，查看 Token 用量。可按需向同一局域网的设备共享 API。内置 Mihomo，支持 Clash YAML 订阅和固定代理出口，无需 Docker。">
+<title>SubRelay｜Mac 和 Windows 本地 AI API 网关与多模型账号池</title>
+<meta name="description" content="在 Apple 芯片 Mac 和 Windows x64 电脑上管理 GPT、Claude 和 Gemini 账号与 API 密钥。加密备份账号和订阅，换机时一次恢复。内置 Mihomo，支持固定代理出口和局域网共享，无需 Docker。">
 <link rel="canonical" href="https://subrelay.luxsylva.tech/">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="zh_CN">
-<meta property="og:title" content="SubRelay｜Mac 本地 AI API 网关与多模型账号池">
-<meta property="og:description" content="在 Apple 芯片 Mac 上管理 GPT、Claude 和 Gemini 账号与 API 密钥，查看 Token 用量。可按需向同一局域网的设备共享 API。内置 Mihomo，支持 Clash YAML 订阅和固定代理出口，无需 Docker。">
+<meta property="og:title" content="SubRelay｜Mac 和 Windows 本地 AI API 网关与多模型账号池">
+<meta property="og:description" content="在 Apple 芯片 Mac 和 Windows x64 电脑上管理 GPT、Claude 和 Gemini 账号与 API 密钥。加密备份账号和订阅，换机时一次恢复。内置 Mihomo，支持固定代理出口和局域网共享，无需 Docker。">
 <meta property="og:url" content="https://subrelay.luxsylva.tech/">
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">
@@ -19,18 +19,21 @@
   "@type": "SoftwareApplication",
   "name": "SubRelay",
   "url": "https://subrelay.luxsylva.tech/",
-  "description": "在 Apple 芯片 Mac 上管理 GPT、Claude 和 Gemini 账号与 API 密钥，查看 Token 用量。可按需向同一局域网的设备共享 API。内置 Mihomo，支持 Clash YAML 订阅和固定代理出口，无需 Docker。",
-  "operatingSystem": "macOS 13+ (Apple Silicon)",
+  "description": "在 Apple 芯片 Mac 和 Windows x64 电脑上管理 GPT、Claude 和 Gemini 账号与 API 密钥。加密备份账号和订阅，换机时一次恢复。内置 Mihomo，支持固定代理出口和局域网共享，无需 Docker。",
+  "operatingSystem": ["macOS 13+ (Apple Silicon)", "Windows 10/11 (x64)"],
   "applicationCategory": "DeveloperApplication",
-  "softwareVersion": "0.3.10",
-  "downloadUrl": "https://github.com/JumeiSama/SubRelay/releases/download/subrelay-mac-0.3.10/SubRelay-0.3.10-macOS-arm64.dmg",
+  "softwareVersion": "0.4.0",
+  "downloadUrl": [
+    "https://github.com/JumeiSama/SubRelay/releases/download/subrelay-0.4.0/SubRelay-0.4.0-macOS-arm64.dmg",
+    "https://github.com/JumeiSama/SubRelay/releases/download/subrelay-0.4.0/SubRelay-0.4.0-Windows-x64.zip"
+  ],
   "sameAs": "https://github.com/JumeiSama/SubRelay"
 }
 </script>
-<meta property="og:image" content="https://subrelay.luxsylva.tech/console-light.png?v=0.3.10">
+<meta property="og:image" content="https://subrelay.luxsylva.tech/console-light.png?v=0.4.0">
 <link rel="icon" href="subrelay.svg">
-<link rel="stylesheet" href="site.css?v=0.3.10">
-<script type="module" src="site.js?v=0.3.10"></script>
+<link rel="stylesheet" href="site.css?v=0.4.0">
+<script type="module" src="site.js?v=0.4.0"></script>
 <link rel="stylesheet" href="/assets/relay.css">
 </head>
 <body>
@@ -38,20 +41,21 @@
 <header class="wrap">
   <a class="brand" href="./"><img src="subrelay.svg" alt="" width="44" height="44">SubRelay</a>
   <nav aria-label="主导航">
-    <a href="#desktop">控制台</a><a href="#start">接入指南</a><a href="#lan">局域网</a><a href="#mihomo">代理设置</a>
+    <a href="#desktop">控制台</a><a href="#start">接入指南</a><a href="#transfer">备份与迁移</a><a href="#lan">局域网</a><a href="#mihomo">代理设置</a>
   </nav>
   <a class="repo" aria-label="GitHub 源码" href="https://github.com/JumeiSama/SubRelay"><svg width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .6a11.7 11.7 0 0 0-3.7 22.8c.6.1.8-.3.8-.6v-2.3c-3.3.7-4-1.4-4-1.4-.5-1.4-1.3-1.7-1.3-1.7-1.1-.8.1-.8.1-.8 1.2.1 1.8 1.3 1.8 1.3 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.6-.3-5.4-1.3-5.4-5.8 0-1.3.5-2.4 1.3-3.2-.2-.4-.6-1.6.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.5 4.8 18.5 5 18.5 5c.7 1.7.3 2.9.1 3.3.8.8 1.3 1.9 1.3 3.2 0 4.5-2.8 5.5-5.4 5.8.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A11.7 11.7 0 0 0 12 .6"/></svg>GitHub</a>
 </header>
 <main class="wrap hero">
   <div class="copy">
-    <a class="version" href="https://github.com/JumeiSama/SubRelay/releases/tag/subrelay-mac-0.3.10"><i></i>SubRelay 0.3.10 <span>查看更新</span> ↗</a>
+    <a class="version" href="https://github.com/JumeiSama/SubRelay/releases/tag/subrelay-0.4.0"><i></i>SubRelay 0.4.0 <span>查看更新</span> ↗</a>
     <h1>一个本地网关，<br><em>连接多个模型。</em></h1>
-    <p>在 Mac 上管理 GPT、Claude 和 Gemini 账号。为每个应用分配独立密钥，也可以让局域网里的手机和电脑共用网关。</p>
+    <p>在 Mac 和 Windows 上管理 GPT、Claude 和 Gemini 账号。为应用分配独立密钥，换电脑时用一份加密备份带走账号和订阅。</p>
     <div class="actions">
-      <span id="download"><a class="static-link" href="https://github.com/JumeiSama/SubRelay/releases/download/subrelay-mac-0.3.10/SubRelay-0.3.10-macOS-arm64.dmg">下载 Mac 版 ↓</a></span>
-      <a href="#start">如何接入 <span aria-hidden="true">→</span></a>
+      <span id="download" class="download"><a class="static-link" href="https://github.com/JumeiSama/SubRelay/releases/download/subrelay-0.4.0/SubRelay-0.4.0-macOS-arm64.dmg">下载 Mac 版</a></span>
+      <span id="download-win" class="download"><a class="static-link" href="https://github.com/JumeiSama/SubRelay/releases/download/subrelay-0.4.0/SubRelay-0.4.0-Windows-x64.zip">下载 Windows 版</a></span>
     </div>
-    <small>Apple 芯片 · macOS 13 及以上 · 无需 Docker</small>
+    <small>macOS 13+ · Apple 芯片　/　Windows 10、11 · x64</small>
+    <div class="quick-links"><a class="text-link" href="#start">首次接入 →</a><a class="text-link" href="#transfer">从 Mac 迁移到 Windows →</a></div>
   </div>
   <section class="demo" aria-label="模拟账号池，可切换调度开关">
     <div class="bar"><span class="traffic" aria-hidden="true"></span>SubRelay<span class="sim">交互演示</span></div>
@@ -72,12 +76,12 @@
 
 <section id="desktop" class="wrap section">
   <div class="line title">
-    <div><span class="eyebrow">Mac 控制台 · 0.3.10</span><h2>并排查看 5 小时和 7 天用量</h2></div>
+    <div><span class="eyebrow">控制台示例 · Mac</span><h2>并排查看 5 小时和 7 天用量</h2></div>
     <span id="mode"></span>
   </div>
   <figure>
-    <a id="full" href="console-light.png?v=0.3.10">
-      <img id="shot" src="console-light.png?v=0.3.10" width="1320" height="850" loading="lazy" alt="SubRelay 控制台，模拟账号展示状态、并发、5 小时和 7 天用量、重置时间及调度开关">
+    <a id="full" href="console-light.png?v=0.4.0">
+      <img id="shot" src="console-light.png?v=0.4.0" width="1320" height="850" loading="lazy" alt="SubRelay 控制台，模拟账号展示状态、并发、5 小时和 7 天用量、重置时间及调度开关">
     </a>
     <figcaption>侧栏显示当前版本和更新入口。展开账号详情，可查看绑定代理和上次检测的出口 IP。截图使用模拟数据，点击可查看原图。</figcaption>
   </figure>
@@ -91,11 +95,11 @@
   <div>
     <span class="eyebrow">接入指南</span><h2>连接第一个应用</h2>
     <ol>
-      <li><h3>启动网关</h3><p>打开 DMG，将 SubRelay 拖入「应用程序」。启动后直接进入账号池，按邮箱或别名搜索账号。</p></li>
+      <li><h3>启动网关</h3><p>在 Mac 上打开 DMG，将 SubRelay 拖入「应用程序」后启动。Windows 用户请完整解压 ZIP，保留 DLL 和 resources 文件夹，以普通用户身份运行 SubRelay.exe。</p></li>
       <li><h3>添加账号，创建密钥</h3><p>添加你有权使用的上游账号或 API Key，选择对应平台的默认分组。在「API 密钥」为同一分组新建密钥。</p></li>
-      <li><h3>填入客户端</h3><p>在 Mac 上使用时，点击侧栏底部「本地网关」下的地址复制 Base URL，和新密钥一起填入客户端。其他设备请用<a class="text-link" href="#lan">局域网地址</a>。</p></li>
+      <li><h3>填入客户端</h3><p>在本机使用时，点击侧栏底部「本地网关」下的地址复制 Base URL，和新密钥一起填入客户端。其他设备请用<a class="text-link" href="#lan">局域网地址</a>。</p></li>
     </ol>
-    <a class="text-link" href="https://github.com/JumeiSama/SubRelay/blob/mac-desktop/desktop/mac/README.md">安装与升级说明 ↗</a>
+    <a class="text-link" href="https://github.com/JumeiSama/SubRelay/blob/subrelay-0.4.0/desktop/mac/README.md">Mac 安装与升级 ↗</a> · <a class="text-link" href="https://github.com/JumeiSama/SubRelay/blob/subrelay-0.4.0/desktop/windows/README.md">Windows 运行环境 ↗</a>
   </div>
   <div class="sample dark" data-theme="dark">
     <div id="models"></div>
@@ -107,33 +111,47 @@
     <small>请求与回复均为示例，网页不会访问本机网关。</small>
   </div>
 </div></section>
+<section id="transfer" class="wrap section" aria-labelledby="transfer-title">
+  <span class="eyebrow">备份与迁移 · Mac 与 Windows</span>
+  <h2 id="transfer-title">换电脑，账号和订阅一次恢复</h2>
+  <p>加密备份包含账号及凭据、分组、订阅及节点、代理及绑定关系和 API 密钥。历史用量、日志和缓存留在原电脑。</p>
+  <div class="features">
+    <article><h3>1. 在 Mac 上导出</h3><p>先升级到 0.4.0。打开侧栏「备份与迁移」，输入两次 8–256 个字符的密码，点击「导出加密备份」。将保存的 .subrelay 文件复制到 Windows 电脑。</p></article>
+    <article><h3>2. 在 Windows 上恢复</h3><p>打开「备份与迁移 → 恢复备份」，选择文件（最大 64 MiB），输入原密码。确认恢复后，核对账号、订阅和节点端口等数量。</p></article>
+    <article><h3>3. 完全退出再启动</h3><p>右键点击系统托盘图标，选择「退出 SubRelay」再重新打开。只关闭窗口不会切换数据。原数据单独保留，两份数据不会合并，之后可「切回上一份数据」。</p></article>
+  </div>
+  <p>备份含敏感凭据，请勿公开上传。请把文件和密码分开保管，忘记密码将无法恢复。跨系统迁移请用备份文件，直接复制数据库目录可能导致启动失败。</p>
+</section>
 <section id="lan" class="wrap section split" aria-labelledby="lan-title">
   <div>
     <span class="eyebrow">局域网访问 · 侧栏显示本机 IP</span>
     <h2 id="lan-title">从手机或另一台电脑接入</h2>
     <p>展开侧栏，在左下角查看局域网 IP。点击局域网图标可选择网卡、复制 IP。打开「允许局域网连接」后，点击「共享中」可复制完整 API 地址。将地址和 API 密钥填入同一子网的设备。</p>
     <p>共享默认关闭，退出应用后自动停止。管理控制台仅限本机访问。HTTP 会明文传输密钥和请求内容，请只在可信网络中开启。</p>
-    <a class="text-link" href="https://github.com/JumeiSama/SubRelay/blob/subrelay-mac-0.3.10/desktop/mac/README.md#局域网访问">查看连接与排查说明 ↗</a>
+    <a class="text-link" href="https://github.com/JumeiSama/SubRelay/blob/subrelay-0.4.0/desktop/mac/README.md#局域网访问">查看连接与排查说明 ↗</a>
   </div>
   <figure>
-    <a href="lan.png?v=0.3.10"><img src="lan.png?v=0.3.10" width="448" height="370" loading="lazy" alt="SubRelay 局域网访问弹窗，分别复制局域网 IP 和完整 API 地址"></a>
-    <figcaption>图中为示例地址，请使用自己 Mac 上显示的地址。</figcaption>
+    <a href="lan.png?v=0.4.0"><img src="lan.png?v=0.4.0" width="448" height="370" loading="lazy" alt="SubRelay 局域网访问弹窗，分别复制局域网 IP 和完整 API 地址"></a>
+    <figcaption>图中为示例地址，请使用运行 SubRelay 的电脑上显示的地址。</figcaption>
   </figure>
 </section>
 <section id="mihomo" class="wrap section">
   <span class="eyebrow">Mihomo</span><h2>为账号固定代理出口</h2>
   <div class="features">
     <article><h3>导入订阅</h3><p>在「IP管理」添加 HTTPS 订阅地址或粘贴 Clash YAML。每个订阅最多 500 个节点，默认关闭，不占端口。</p></article>
-    <article><h3>选择节点</h3><p>按名称和状态筛选，跨搜索保留勾选。点击「批量启用」或「批量停用」，每批最多重启一次内核。</p></article>
-    <article><h3>绑定账号</h3><p>在账号设置选择 M · 开头的代理并保存。批量停用会跳过仍被账号或备用代理引用的节点。</p></article>
+    <article><h3>启用并绑定账号</h3><p>点击「选择节点」，按名称和状态筛选，勾选后点击「批量启用」。在账号设置中选择 M · 开头的代理并保存。</p></article>
+    <article><h3>停用选中节点</h3><p>在「IP管理」下方的代理列表中勾选订阅托管节点，点击「停用选中节点」。可跨订阅操作，自动跳过仍被账号、备用代理或回退配置引用的节点，保留原订阅。</p></article>
   </div>
   <p>刷新订阅时，生效线路没有变化就保留当前连接。启动时遇到端口冲突，只阻断冲突线路，端口释放后自动尝试恢复。在「IP管理」可查看入口应答、上游连通时间、受影响账号数和重启记录。变更线路或重启内核会中断现有连接。</p>
   <div class="end line">
-    <div><h3>SubRelay 0.3.10 · Apple Silicon</h3>
-      <p>点击侧栏「检查更新」即可获取新版本。菜单栏图标可查看构建号、网关状态和异常节点数。需自备上游账号或密钥。应用为临时签名，未经 Apple 公证。</p>
-      <a class="text-link" href="https://github.com/JumeiSama/SubRelay/releases/download/subrelay-mac-0.3.10/SubRelay-0.3.10-macOS-arm64.dmg.sha256">SHA-256 校验文件 ↓</a> · <a class="text-link" href="https://github.com/JumeiSama/SubRelay/releases">版本记录 ↗</a>
+    <div><h3>SubRelay 0.4.0 · Mac 与 Windows</h3>
+      <p>Mac 版适用于 macOS 13 及以上的 Apple 芯片机型，仅作临时签名，未经 Apple 公证。Windows 版适用于 Windows 10 或 11 x64，未签名。请从官方仓库下载，需自备上游账号或密钥。</p>
+      <a class="text-link" href="https://github.com/JumeiSama/SubRelay/releases/tag/subrelay-0.4.0">本版发布说明 ↗</a> · <a class="text-link" href="https://github.com/JumeiSama/SubRelay/releases">版本记录 ↗</a>
     </div>
-    <span id="again"><a href="https://github.com/JumeiSama/SubRelay/releases/download/subrelay-mac-0.3.10/SubRelay-0.3.10-macOS-arm64.dmg" class="static-link">下载 Mac 版 ↓</a></span>
+    <div class="actions">
+      <span id="again" class="download"><a class="static-link" href="https://github.com/JumeiSama/SubRelay/releases/download/subrelay-0.4.0/SubRelay-0.4.0-macOS-arm64.dmg">下载 Mac 版</a></span>
+      <span id="again-win" class="download"><a class="static-link" href="https://github.com/JumeiSama/SubRelay/releases/download/subrelay-0.4.0/SubRelay-0.4.0-Windows-x64.zip">下载 Windows 版</a></span>
+    </div>
   </div>
 </section>
 <footer class="wrap line"><span>SubRelay · 基于 Sub2API</span><a href="https://github.com/JumeiSama/SubRelay/issues">反馈问题 ↗</a></footer>
