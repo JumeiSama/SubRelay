@@ -8,6 +8,7 @@ import (
 	"errors"
 	"flag"
 	adminhandler "github.com/Wei-Shaw/sub2api/internal/handler/admin"
+	"io"
 	"log"
 	"net/http"
 	"os"
@@ -18,6 +19,7 @@ import (
 
 	_ "github.com/Wei-Shaw/sub2api/ent/runtime"
 	"github.com/Wei-Shaw/sub2api/internal/config"
+	"github.com/Wei-Shaw/sub2api/internal/desktopprofile"
 	"github.com/Wei-Shaw/sub2api/internal/handler"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
 	"github.com/Wei-Shaw/sub2api/internal/server/middleware"
@@ -73,6 +75,13 @@ func main() {
 			log.Fatalf("Setup failed: %v", err)
 		}
 		return
+	}
+
+	// 只在启动器已独占数据目录时切换已恢复的账号池。服务端构建不读取桌面文件。
+	if os.Getenv("SUBRELAY_DESKTOP") == "1" {
+		if err := desktopprofile.Prepare(); err != nil {
+			log.Fatalf("Desktop data unavailable: %v", err)
+		}
 	}
 
 	// Check if setup is needed
@@ -182,6 +191,14 @@ func runMainServer() {
 	// 等待中断信号
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
+	// Windows 没有 Unix 的 SIGTERM。只监听启动器显式提供的私有管道，
+	// 让正常退出与父进程消失都能走相同的 HTTP 排空和内核清理流程。
+	if cfg.LocalDesktop && os.Getenv("SUBRELAY_STOP_ON_EOF") == "1" {
+		go func() {
+			_, _ = io.Copy(io.Discard, os.Stdin)
+			quit <- os.Interrupt
+		}()
+	}
 	<-quit
 
 	log.Println("Shutting down server...")

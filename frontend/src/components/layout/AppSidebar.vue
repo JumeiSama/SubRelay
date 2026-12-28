@@ -30,7 +30,7 @@
         >
           {{ siteName }}
         </router-link>
-        <!-- 仅由 Mac 窗口拦截此链接，避免调用服务器版的二进制更新接口。 -->
+        <!-- 仅由桌面窗口拦截此链接，避免调用服务器版的二进制更新接口。 -->
         <a
           v-if="isDesktop && !sidebarCollapsed"
           :title="updateTitle"
@@ -176,6 +176,7 @@
 
     <!-- 网关跨路由保留同一个组件，复制地址或刷新局域网状态不会随切页重新初始化。 -->
     <div class="mt-auto border-t border-gray-100 p-3 dark:border-dark-800">
+      <DesktopTransfer v-if="isDesktop" :collapsed="sidebarCollapsed" />
       <div v-if="isDesktop" class="relay-local">
         <strong v-if="!sidebarCollapsed">{{ t('nav.localGateway') }}</strong>
         <RelayControl kind="copy" :label="sidebarCollapsed ? '' : gatewayHost" :copied="copied"
@@ -231,6 +232,7 @@ import { useI18n } from 'vue-i18n'
 import { useAdminSettingsStore, useAppStore, useAuthStore, useOnboardingStore } from '@/stores'
 import RelayControl from '@/components/common/RelayControl.vue'
 import DesktopLAN from './DesktopLAN.vue'
+import DesktopTransfer from './DesktopTransfer.vue'
 import { useClipboard } from '@/composables/useClipboard'
 import VersionBadge from '@/components/common/VersionBadge.vue'
 import Icon from '@/components/icons/Icon.vue'

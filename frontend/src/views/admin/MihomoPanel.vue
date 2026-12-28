@@ -131,6 +131,7 @@ type FeedNode = { name: string; port: number; entry?: string; checked?: string
   health?: { success: number; failed: number; failures: number; cause: string } }
 type Feed = { nodes: FeedNode[]; added?: number; removed?: number; next?: string; id: number; name: string; count: number; auto: boolean; updated: string; error: string }
 type Status = { running: boolean; status: string; feeds: Feed[]; error?: string
+  disableResult?: { disabledIds: number[]; staleIds: number[] }
   bindings?: Record<number, number>; missing?: number[]; brokenBackups?: number[]; bindingsUnknown?: boolean
   abnormal?: number; history?: string[]; ports: number; lastRestart?: string; warning?: string; sharedHostMax: number }
 const emit = defineEmits<{ changed: [] }>()
@@ -233,7 +234,13 @@ function remove(feed: Feed) {
     void sync('delete', feed.id)
   }
 }
-async function sync(action: string, target?: number, batch?: string[]) {
+// 表格和上方订阅共享请求锁、轮询版本和状态快照，避免晚到的轮询覆盖停用结果。
+// 表格只传数据库 ID，不带入当前展开的订阅、节点勾选或正在编辑的地址。
+function disableProxies(proxyIds: number[]) {
+  return sync('disable-proxies', undefined, undefined, proxyIds)
+}
+defineExpose({ busy, disableProxies })
+async function sync(action: string, target?: number, batch?: string[], proxyIds?: number[]) {
   if (busy.value) return
   notice.value = ''
   revision++
@@ -244,11 +251,17 @@ async function sync(action: string, target?: number, batch?: string[]) {
   try {
     const input = action === 'add' || action === 'replace'
       ? { name: name.value, ...(/^https?:/i.test(value) ? { url: value } : { yaml: value }) } : {}
-    const next = (await apiClient.post<Status>(path, { action, id: target, nodes: batch, ...input }, { timeout: 60000 })).data
+    const body = proxyIds ? { action, proxyIds } : { action, id: target, nodes: batch, ...input }
+    const next = (await apiClient.post<Status>(path, body, { timeout: 60000 })).data
     accept(next)
     // 以服务端返回的端口为准。后台订阅更新可能移除节点，被引用的节点也可能无法停用。
     const current = new Set(nodes.value.map(node => node.name))
     selected.value = new Set([...selected.value].filter(node => current.has(node)))
+    if (proxyIds) {
+      // 即便剩余线路启动失败，数据库也可能已提交。始终刷新列表，交由表格显示实际结果。
+      emit('changed')
+      return next
+    }
     if (next.error) {
       error.value = next.error
     } else {
@@ -268,6 +281,10 @@ async function sync(action: string, target?: number, batch?: string[]) {
     }
   } catch {
     if (isDesktop) stale.value = true
+    if (proxyIds) {
+      emit('changed')
+      return
+    }
     error.value = restarting.value ? '重启请求失败，请检查内核运行状态。' : '同步请求失败，请检查服务运行状态。'
   }
   finally { busy.value = false; restarting.value = false }

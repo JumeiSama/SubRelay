@@ -170,6 +170,53 @@ export default {
     }
   },
 
+  desktopTransfer: {
+    title: 'Backup & transfer',
+    export: 'Back up',
+    restore: 'Restore backup',
+    save: 'Save encrypted backup',
+    scope: 'Save accounts and credentials, groups, subscriptions and nodes, proxies and bindings, and API keys in one .subrelay file. Usage history, logs and caches are excluded.',
+    privacy: 'This backup contains sensitive credentials. Keep the file and password separate. A lost password cannot be recovered.',
+    password: 'Backup password',
+    length: 'Enter 8–256 characters',
+    repeat: 'Confirm backup password',
+    mismatch: 'The passwords do not match.',
+    download: 'Save requested. Copy the saved .subrelay file to your new computer and select “Restore backup” in SubRelay.',
+    restoreHint: 'Only restore trusted backups. SubRelay will switch to the backup on restart. Your current data will be kept separately, without merging.',
+    file: 'Backup file (.subrelay, up to 64 MiB)',
+    restorePassword: 'Enter the password used to create this backup',
+    pending: 'Ready to switch on restart',
+    restart: 'Choose “Quit SubRelay” in the menu bar or system tray, then reopen the app. Closing the window alone will leave the current data active.',
+    revert: 'Use previous data',
+    cancel: 'Cancel switch',
+    cancelled: 'Switch cancelled. SubRelay will keep using your current data.',
+    confirm: {
+      restore: 'Confirm restore',
+      cancel: 'Confirm cancellation',
+      revert: 'Confirm switch back'
+    },
+    explain: {
+      restore: 'SubRelay will verify and restore this file locally, then switch to it on the next launch. Your current data will be kept separately, without merging.',
+      cancel: 'SubRelay will continue using the current data on the next launch.',
+      revert: 'SubRelay will switch back to your previous data on the next launch. Your current data will be kept separately, without merging.'
+    },
+    counts: {
+      accounts: 'Accounts',
+      groups: 'Groups',
+      subscriptions: 'Subscriptions',
+      nodes: 'Node ports',
+      proxies: 'Proxies',
+      api_keys: 'API keys'
+    },
+    tooLarge: 'The backup exceeds the 64 MiB limit.',
+    wrongType: 'Choose a valid .subrelay backup file.',
+    invalid: 'Check the password and file. The backup may be damaged or incompatible.',
+    session: 'Your desktop session has expired. Reopen SubRelay.',
+    conflict: 'Another operation is running or the data has changed. Refresh in a moment.',
+    storage: 'Unable to complete this operation. Check disk space and the local data files.',
+    unavailable: 'Unable to confirm the result. Refresh to see the current status.'
+  },
+
   // Navigation
   nav: {
     manageSection: 'Manage',
@@ -186,7 +233,7 @@ export default {
     lanOn: 'LAN on',
     lanTitle: 'Local network access',
     lanAllow: 'Allow LAN connections',
-    lanHint: 'Devices on this subnet can call the gateway with an API key. The console stays on this Mac.',
+    lanHint: 'Devices on this subnet can call the gateway with an API key. The console stays on this computer.',
     lanAdapter: 'Network interface and IPv4 address',
     lanIP: 'LAN IP',
     lanCopyIP: 'Copy LAN IP',

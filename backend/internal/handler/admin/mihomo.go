@@ -18,6 +18,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Wei-Shaw/sub2api/internal/desktopprofile"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/response"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/gin-gonic/gin"
@@ -241,6 +242,8 @@ type portReclaimer interface {
 	ReclaimDesktopPorts(context.Context, []int, string) (map[int]bool, error)
 }
 
+var errDesktopNodesInUse = errors.New("所选节点仍被账号、备用代理或回退记录引用，请先解除绑定再停用")
+
 // 保留旧单订阅键。其他来源用不可复用的 ID 隔离同名节点。
 func (f subscription) key(name string) string {
 	if f.ID == 0 {
@@ -275,7 +278,7 @@ func (s *feedState) reclaim(svc service.AdminService) (bool, error) {
 		return false, errors.New("无法检查代理引用")
 	}
 	if len(s.disable) > 0 && len(free) == 0 {
-		return false, errors.New("所选节点仍被账号或备用代理引用，请先解除绑定再停用")
+		return false, errDesktopNodesInUse
 	}
 	if len(free) == 0 {
 		return false, nil
@@ -386,8 +389,8 @@ func (e *engine) apply(s feedState, svc service.AdminService) error {
 // 先准备同目录临时文件，复核数据库引用后才替换订阅。若替换完成但事务提交失败，
 // 用原始字节补偿，保留原进程、选择和代理 ID。不能把错误配置带到下一次启动。
 func saveDesktopState(s feedState, db service.DesktopPortCommitter, removed []int, labels map[int]string) ([]service.Proxy, error) {
-	const file = "subscription.json"
-	const temp = "subscription.tmp"
+	file := desktopprofile.SubscriptionPath()
+	temp := strings.TrimSuffix(file, ".json") + ".tmp"
 	data, err := json.Marshal(s)
 	if err != nil {
 		return nil, err
@@ -435,8 +438,73 @@ type feedRequest struct {
 	Action, URL, YAML, Name, Node string
 	ID                            *int
 	Nodes                         []string
+	ProxyIDs                      []int64 `json:"proxyIds"`
 	// 只允许服务内部填充。避免客户端以自报的下载结果跳过来源检查。
 	downloaded *string
+}
+
+type disableResult struct {
+	DisabledIDs []int64 `json:"disabledIds"`
+	StaleIDs    []int64 `json:"staleIds"`
+}
+
+// 调用方持有内核锁。订阅可能同名，展示名称还可能被截断，旧端口也会被重新分配。
+// 只用本次提交的数据库 ID 查找当前有效记录，再核对本实例的凭据和端口表。
+// 已解绑且被回收的旧 ID 不会命中新占用同一端口的节点。
+func (e *engine) disableProxies(ctx context.Context, svc service.AdminService, ids []int64) (disableResult, error) {
+	result := disableResult{DisabledIDs: []int64{}, StaleIDs: []int64{}}
+	if len(ids) == 0 || len(ids) > 2000 {
+		return result, errors.New("请选择 1–2000 个托管节点")
+	}
+	selected := make(map[int64]string, len(ids))
+	for _, id := range ids {
+		if _, duplicate := selected[id]; id <= 0 || duplicate {
+			return result, errors.New("代理选择无效，请刷新后重试")
+		}
+		selected[id] = ""
+	}
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	proxies, err := svc.GetProxiesByIDs(ctx, ids)
+	if err != nil {
+		return result, errors.New("无法核对所选代理，请刷新后重试")
+	}
+	byPort := make(map[int]string, len(e.Ports))
+	for key, port := range e.Ports {
+		if _, duplicate := byPort[port]; duplicate {
+			return result, errors.New("托管端口重复，请检查订阅配置")
+		}
+		byPort[port] = key
+	}
+	next := e.feedState
+	next.disable = make(map[string]bool, len(ids))
+	for _, p := range proxies {
+		if _, ok := selected[p.ID]; !ok || !p.IsDesktopRoute() || p.Protocol != "http" || e.Password == "" || p.Password != e.Password {
+			continue
+		}
+		if key := byPort[p.Port]; key != "" {
+			selected[p.ID] = key
+			next.disable[key] = true
+		}
+	}
+	// 空选择不能触发常规回收。跨订阅只应用一次，复用账号、备用和回退引用的
+	// 批量预检与提交前复查。全部受保护属于正常跳过，无需重启内核。
+	if len(next.disable) > 0 {
+		err = e.apply(next, svc)
+		if errors.Is(err, errDesktopNodesInUse) {
+			err = nil
+		}
+	}
+	// 配置提交后，剩余端口仍可能因冲突而启动失败。按已提交状态反馈，
+	// 保留具体错误，避免客户端继续勾选已经成功停用的旧 ID。
+	for _, id := range ids {
+		if key := selected[id]; key == "" {
+			result.StaleIDs = append(result.StaleIDs, id)
+		} else if e.Ports[key] == 0 {
+			result.DisabledIDs = append(result.DisabledIDs, id)
+		}
+	}
+	return result, err
 }
 
 // 修改副本后再生成完整配置。某个订阅下载或解析失败时，其余订阅与上次成功配置不变。
@@ -642,7 +710,7 @@ func (h *ProxyHandler) RegisterCore(group *gin.RouterGroup) {
 	core.status = "尚未导入订阅"
 	core.failures = map[int]string{}
 	core.retry = map[int]time.Time{}
-	if data, err := os.ReadFile("subscription.json"); err == nil {
+	if data, err := os.ReadFile(desktopprofile.SubscriptionPath()); err == nil {
 		var s feedState
 		if json.Unmarshal(data, &s) == nil {
 			core.feedState = s
@@ -701,12 +769,24 @@ func (h *ProxyHandler) RegisterCore(group *gin.RouterGroup) {
 			return
 		}
 		msg := ""
+		var disabled *disableResult
 		if c.Request.Method == "POST" {
-			msg = h.syncFeed(input)
+			if input.Action == "disable-proxies" {
+				result, err := core.disableProxies(c.Request.Context(), h.adminService, input.ProxyIDs)
+				disabled = &result
+				if err != nil {
+					msg = err.Error()
+				}
+			} else {
+				msg = h.syncFeed(input)
+			}
 		}
 		summary := c.Query("summary") == "1"
 		// 数据库慢查询及客户端接收数据期间不占用内核锁。摘要模式仅供菜单栏使用。
 		snapshot := core.healthSnapshot(msg, summary)
+		if disabled != nil && !summary {
+			snapshot["disableResult"] = disabled
+		}
 		password := core.Password
 		core.Unlock()
 		if reader, ok := h.adminService.(service.DesktopBindingReader); ok && !summary {

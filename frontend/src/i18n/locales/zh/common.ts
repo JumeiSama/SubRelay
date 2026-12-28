@@ -170,6 +170,53 @@ export default {
     }
   },
 
+  desktopTransfer: {
+    title: '备份与迁移',
+    export: '导出备份',
+    restore: '恢复备份',
+    save: '导出加密备份',
+    scope: '将账号及凭据、分组、订阅及节点、代理及绑定关系、API 密钥保存到一个 .subrelay 文件。备份不含历史用量、日志和缓存。',
+    privacy: '备份含敏感凭据。请将文件和密码分开保管，忘记密码将无法恢复。',
+    password: '迁移密码',
+    length: '请输入 8–256 个字符',
+    repeat: '确认迁移密码',
+    mismatch: '两次输入的密码不一致。',
+    download: '已请求保存。请将保存好的 .subrelay 文件复制到新电脑，在 SubRelay 中选择「恢复备份」。',
+    restoreHint: '只恢复可信的备份。重启后将切换到备份中的数据，保留当前数据，两份数据不会合并。',
+    file: '备份文件（.subrelay，最大 64 MiB）',
+    restorePassword: '输入导出备份时设置的密码',
+    pending: '数据已准备好，重启后切换',
+    restart: '请从菜单栏或系统托盘选择「退出 SubRelay」，再重新打开应用。只关闭窗口不会切换数据。',
+    revert: '切回上一份数据',
+    cancel: '取消切换',
+    cancelled: '已取消切换。下次启动仍使用当前数据。',
+    confirm: {
+      restore: '确认恢复备份',
+      cancel: '确认取消切换',
+      revert: '确认切回上一份数据'
+    },
+    explain: {
+      restore: 'SubRelay 将在本机验证并恢复此文件，下次启动时切换到备份。当前数据会单独保留，不会与备份合并。',
+      cancel: '下次启动将继续使用当前数据。',
+      revert: '下次启动将使用上一次切换前的数据。当前数据会单独保留，不会合并。'
+    },
+    counts: {
+      accounts: '账号',
+      groups: '分组',
+      subscriptions: '订阅',
+      nodes: '节点端口',
+      proxies: '代理',
+      api_keys: 'API 密钥'
+    },
+    tooLarge: '备份文件超过 64 MiB 上限。',
+    wrongType: '请选择有效的 .subrelay 备份文件。',
+    invalid: '密码错误、备份损坏或版本不兼容，请检查后重试。',
+    session: '桌面会话已失效，请重新打开 SubRelay。',
+    conflict: '操作正在进行或数据状态已变，请稍后刷新。',
+    storage: '无法完成操作，请检查磁盘空间和本机数据文件。',
+    unavailable: '无法确认操作结果，请刷新查看当前状态。'
+  },
+
   // Navigation
   nav: {
     manageSection: '管理',

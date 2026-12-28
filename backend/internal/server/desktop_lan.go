@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -19,8 +20,8 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// 保留主机位用于绑定指定网卡，掩码用于检查实际 TCP 来源。只列出 Mac
-// Wi-Fi 和以太网的私有 IPv4，排除 utun、回环、虚拟网桥及公网地址。
+// 保留主机位用于绑定指定网卡，掩码用于检查实际 TCP 来源。Mac 沿用 en 接口。
+// Windows 网卡名称可本地化或改名，按链路属性筛选，始终要求用户明确选择私网 IPv4。
 type lanAddress struct {
 	Device string       `json:"device"`
 	Prefix netip.Prefix `json:"prefix"`
@@ -30,7 +31,7 @@ func lanAddresses() []lanAddress {
 	result := []lanAddress{}
 	interfaces, _ := net.Interfaces()
 	for _, iface := range interfaces {
-		if !strings.HasPrefix(iface.Name, "en") || iface.Flags&net.FlagUp == 0 ||
+		if (runtime.GOOS != "windows" && !strings.HasPrefix(iface.Name, "en")) || iface.Flags&net.FlagUp == 0 ||
 			iface.Flags&(net.FlagLoopback|net.FlagPointToPoint) != 0 {
 			continue
 		}

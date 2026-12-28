@@ -1,0 +1,68 @@
+name: SubRelay Windows x64
+on:
+  workflow_dispatch:
+    inputs:
+      asset:
+        description: Numeric GitHub Release asset ID for the desktop ZIP
+        type: string
+        required: true
+      sha256:
+        description: Expected SHA-256 of that ZIP
+        type: string
+        required: true
+      mac_sample:
+        description: Optional synthetic JSON from make-mac-fixture.py only. Never submit user data.
+        type: string
+        required: false
+
+# 只对人工指定的本仓库 Release 附件运行测试。草稿仅对具备推送权限的令牌可见。
+# 取包步骤单独获得令牌，执行桌面程序时不检出源码、不传入任何 GitHub 凭据。
+permissions:
+  contents: write
+jobs:
+  startup:
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - name: Fetch the specified package once
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ASSET_ID: ${{ inputs.asset }}
+          DIGEST: ${{ inputs.sha256 }}
+        run: |
+          if ($env:ASSET_ID -notmatch '^\d+$' -or $env:DIGEST -notmatch '^[0-9a-f]{64}$') { throw 'Invalid asset or digest' }
+          $url = "$env:GITHUB_API_URL/repos/$env:GITHUB_REPOSITORY/releases/assets/$env:ASSET_ID"
+          $headers = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = 'application/octet-stream' }
+          Invoke-WebRequest -Uri $url -Headers $headers -OutFile desktop.zip
+          if ((Get-FileHash desktop.zip).Hash -ne $env:DIGEST) { throw 'Unexpected ZIP contents' }
+          Expand-Archive desktop.zip -DestinationPath .
+      - name: Exercise WebView2, PostgreSQL, Redis, gateway, subscriptions and encrypted migration
+        shell: pwsh
+        run: |
+          $sample = (Get-Content -Raw -LiteralPath $env:GITHUB_EVENT_PATH | ConvertFrom-Json).inputs.mac_sample
+          if ($sample) { $env:SUBRELAY_SMOKE_MAC_SAMPLE = $sample }
+          $exe = (Resolve-Path .\SubRelay\SubRelay.exe).Path
+          function Invoke-SubRelaySmoke([string]$mode) {
+            $env:SUB2API_HOME = Join-Path $env:LOCALAPPDATA ("SubRelay smoke " + [guid]::NewGuid())
+            $p = Start-Process $exe -ArgumentList $mode -PassThru
+            try {
+              if (!$p.WaitForExit(360000)) { $p.Kill(); throw 'SubRelay timed out' }
+              $script:appExit = $p.ExitCode
+            } finally {
+              Get-Content (Join-Path $env:SUB2API_HOME 'desktop.log') -ErrorAction SilentlyContinue
+            }
+          }
+          Invoke-SubRelaySmoke '--smoke-test'
+          $log = Join-Path $env:SUB2API_HOME 'desktop.log'
+          if ($appExit -eq 2 -and (Select-String 'WebView2 Runtime missing' $log -Quiet)) {
+            # 新版 runner 不一定预装 WebView2。复用已解压的同一个 ZIP，只在缺失时安装签名的微软运行库。
+            $installer = Join-Path $env:RUNNER_TEMP 'MicrosoftEdgeWebview2Setup.exe'
+            Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile $installer
+            $sig = Get-AuthenticodeSignature $installer
+            if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation,') { throw 'Invalid runtime signature' }
+            $setup = Start-Process $installer -ArgumentList '/silent /install' -PassThru
+            if (!$setup.WaitForExit(150000)) { $setup.Kill(); throw 'Runtime setup timeout' }
+            Invoke-SubRelaySmoke '--smoke-test'
+          }
+          if ($appExit -ne 0) { throw "SubRelay failed with exit code $appExit" }

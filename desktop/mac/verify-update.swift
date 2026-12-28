@@ -14,7 +14,7 @@ let args = CommandLine.arguments
 let directory = URL(fileURLWithPath: args[1], isDirectory: true)
 let version = args[2], build = args[3]
 let name = "SubRelay-\(version)-macOS-arm64.dmg"
-let download = "https://github.com/JumeiSama/SubRelay/releases/download/subrelay-mac-\(version)/\(name)"
+let download = "https://github.com/JumeiSama/SubRelay/releases/download/subrelay-\(version)/\(name)"
 let encodedKey = try String(contentsOfFile: "desktop/mac/sparkle.pub", encoding: .utf8)
 let key = try Curve25519.Signing.PublicKey(rawRepresentation: Data(base64Encoded: encodedKey.trimmingCharacters(in: .whitespacesAndNewlines)) ?? Data())
 let feed = try Data(contentsOf: directory.appendingPathComponent("appcast.xml"))

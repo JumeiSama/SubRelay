@@ -2,7 +2,7 @@
   <AppLayout>
     <TablePageLayout>
       <template #filters>
-        <MihomoPanel @changed="loadProxies(); loadBackupProxyOptions()" />
+        <MihomoPanel ref="mihomoPanel" @changed="loadProxies(); loadBackupProxyOptions()" />
         <div class="flex flex-wrap items-center gap-3">
           <!-- Left: Search + Filters -->
           <div class="relative w-full sm:w-64">
@@ -66,6 +66,17 @@
               {{ t('admin.proxies.batchQualityCheck') }}
             </button>
             <button
+              v-if="selectedManagedIds.length"
+              @click="pendingDisableIds = selectedManagedIds.slice()"
+              :disabled="loading || mihomoPanel?.busy"
+              class="btn btn-secondary"
+              :title="t('admin.proxies.disableSelected')"
+            >
+              <Icon name="ban" size="md" class="mr-2" />
+              {{ t('admin.proxies.disableSelected') }} ({{ selectedManagedIds.length }})
+            </button>
+            <button
+              v-if="!selectedManagedIds.length || deletableIds.length"
               @click="openBatchDelete"
               :disabled="!deletableIds.length"
               class="btn btn-danger"
@@ -340,7 +351,7 @@
                 <Icon v-else name="shield" size="sm" />
                 <span class="text-xs">{{ t('admin.proxies.qualityCheck') }}</span>
               </button>
-              <span v-if="isManaged(row)" class="text-xs text-gray-500" title="请在上方订阅中选择节点并停用">订阅托管</span>
+              <span v-if="isManaged(row)" class="text-xs text-gray-500" :title="t('admin.proxies.managedHint')">{{ t('admin.proxies.managed') }}</span>
               <button
                 v-else
                 @click="handleEdit(row)"
@@ -831,6 +842,16 @@
       @cancel="showDeleteDialog = false"
     />
 
+    <ConfirmDialog
+      v-if="isDesktop"
+      :show="pendingDisableIds.length > 0"
+      :title="t('admin.proxies.disableSelected')"
+      :message="t('admin.proxies.disableConfirm', { count: pendingDisableIds.length })"
+      :confirm-text="t('admin.proxies.disableSelected')"
+      @confirm="confirmDisable"
+      @cancel="pendingDisableIds = []"
+    />
+
     <!-- Batch Delete Confirmation Dialog -->
     <ConfirmDialog
       :show="showBatchDeleteDialog"
@@ -1102,7 +1123,6 @@ const {
   isSelected,
   select,
   deselect,
-  clear: clearSelectedProxies,
   removeMany: removeSelectedProxies,
   toggleVisible,
   batchUpdate
@@ -1208,7 +1228,7 @@ const buildProxyQueryFilters = () => ({
   sort_order: sortState.sort_order
 })
 
-const loadProxies = async () => {
+const loadProxies = async (): Promise<void> => {
   if (abortController) {
     abortController.abort()
   }
@@ -1224,6 +1244,14 @@ const loadProxies = async () => {
     )
     if (currentAbortController.signal.aborted || abortController !== currentAbortController) {
       return
+    }
+    // 停用最后一页的全部节点后，回到仍有记录的末页，避免留下空白列表。
+    if (pagination.page > Math.max(1, response.pages)) {
+      pagination.page = Math.max(1, response.pages)
+      if (response.total > 0) {
+        await loadProxies()
+        return
+      }
     }
     proxies.value = response.items
     for (const proxy of response.items) if (isManaged(proxy)) managedIds.value.add(proxy.id)
@@ -1973,11 +2001,39 @@ const handleDelete = (proxy: Proxy) => {
   showDeleteDialog.value = true
 }
 
-// 同一份选择仍可批量测速。跨页保留托管标记，删除按钮、确认数量和请求都排除托管 ID。
+// 保留跨页、跨筛选的勾选。普通代理只能删除，托管节点只能通过订阅停用。
+// 两类操作分别提交其 ID，完成后保留另一类的勾选，避免混选时误操作。
+const mihomoPanel = ref<InstanceType<typeof MihomoPanel> | null>(null)
+const pendingDisableIds = ref<number[]>([])
 const managedIds = ref(new Set<number>())
 const isManaged = (p: Proxy) => isDesktop && p.host === '127.0.0.1' &&
   p.username === 'desktop' && p.port >= 31000 && p.port < 33000
+const selectedManagedIds = computed(() => [...selectedProxyIds.value].filter(id => managedIds.value.has(id)))
 const deletableIds = computed(() => [...selectedProxyIds.value].filter(id => !managedIds.value.has(id)))
+const confirmDisable = async () => {
+  const ids = pendingDisableIds.value
+  pendingDisableIds.value = []
+  if (!ids.length || !mihomoPanel.value || mihomoPanel.value.busy) return
+  const next = await mihomoPanel.value.disableProxies(ids)
+  const result = next?.disableResult
+  if (result) {
+    // 有引用的节点仍应保持勾选，方便用户核对。过期 ID 不得跟随复用的端口转移。
+    removeSelectedProxies([...result.disabledIds, ...result.staleIds])
+  }
+  if (!result || next?.error) {
+    appStore.showError(next?.error || t('admin.proxies.disableFailed'))
+    return
+  }
+  const count = result.disabledIds.length
+  const stale = result.staleIds.length
+  const skipped = ids.length - count - stale
+  const messages = [t('admin.proxies.disableDone', { count })]
+  if (skipped) messages.push(t('admin.proxies.disableSkipped', { count: skipped }))
+  if (stale) messages.push(t('admin.proxies.disableStale', { count: stale }))
+  if (skipped || stale) appStore.showInfo(messages.join(' '), 6000)
+  else appStore.showSuccess(messages[0])
+}
+
 const openBatchDelete = () => {
   if (!deletableIds.value.length) {
     return
@@ -2019,7 +2075,7 @@ const confirmBatchDelete = async () => {
       appStore.showInfo(t('admin.proxies.batchDeleteSkipped', { skipped }))
     }
 
-    clearSelectedProxies()
+    removeSelectedProxies(ids)
     showBatchDeleteDialog.value = false
     loadProxies()
   } catch (error: any) {

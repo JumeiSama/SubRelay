@@ -15,7 +15,8 @@ await build({
   format: 'iife', globalName: 'SubRelayGlass', bundle: true, minify: true,
   target: 'safari16', define: { 'process.env.NODE_ENV': '"production"' }
 })
-execFileSync('node_modules/.bin/tailwindcss', [
+// 直接用 Node 运行已锁定的 CLI，Windows 无需通过 shell 解析 .cmd 启动脚本。
+execFileSync(process.execPath, ['node_modules/@tailwindcss/cli/dist/index.mjs',
   '-i', 'src/controls.css', '-o', dest + '/assets/relay.css', '--minify'
 ], { stdio: 'inherit' })
 const licenses = ['LICENSE.liquid-glass', ...['react', 'react-dom', 'scheduler', '@ui-sdk/core', '@ui-sdk/react', 'tailwindcss'].map(pkg => 'node_modules/' + pkg + '/LICENSE')]

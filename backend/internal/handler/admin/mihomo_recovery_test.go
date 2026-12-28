@@ -48,7 +48,7 @@ func TestDesktopMihomoRecovery(t *testing.T) {
 		t.Fatal(err)
 	}
 	pid := e.cmd.Process.Pid
-	if runtime.GOOS == "darwin" {
+	if runtime.GOOS == "darwin" || runtime.GOOS == "windows" {
 		// 独立监听器模拟争抢同批绑定中的一个端口。不可仅按端口号或 407 判断归属。
 		other, err := net.Listen("tcp", "127.0.0.1:0")
 		if err != nil {

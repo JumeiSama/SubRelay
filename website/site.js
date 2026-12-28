@@ -32,9 +32,11 @@ const syncAppearance = () => document.documentElement.classList.toggle('dark', s
 syncAppearance()
 scheme.addEventListener('change', syncAppearance)
 const mount = selector => window.SubRelayGlass.mount(document.querySelector(selector))
-for (const selector of ['#download', '#again']) {
-  const href = document.querySelector(selector + ' a').href
-  mount(selector).update({kind: 'download', href, label: '下载 Mac 版', size: 'lg'})
+// 两个平台都以原生链接为准。禁用脚本时仍能下载，启用玻璃控件时也不会混用平台名称与安装包。
+for (const host of document.querySelectorAll('.download')) {
+  const link = host.querySelector('a')
+  const { href, textContent: label } = link
+  window.SubRelayGlass.mount(host).update({kind: 'download', href, label, size: 'lg'})
 }
 
 const rows = [

@@ -1,10 +1,18 @@
-# SubRelay 0.3.10 · Apple Silicon
+# SubRelay 0.4.0 · Apple Silicon
 
 将 SubRelay.app 拖入 Applications，打开后直接进入账号池。控制台只接受本次启动的应用会话，无需邮箱或密码。点击菜单栏图标可核对版本、构建号、网关状态和异常节点数，也可打开控制台、检查更新或退出。数据目录可从窗口顶部的 SubRelay 菜单打开。
 
 默认仅监听本机，默认使用 8080、25432、26379，端口占用时顺延。退出请使用菜单栏「退出 SubRelay」。完全退出后可备份整个 `~/Library/Application Support/Sub2API` 目录。目录包含数据库和明文密钥，请勿分享。独立数据目录不会自动迁移已有服务器。
 
 仅做了临时签名，未经 Apple 公证。部署目标 macOS 13+。内含 PostgreSQL 17.12 和 Redis 7.2.12。
+
+## 备份与迁移
+
+1. 打开左下角「备份与迁移」，输入两次 8 至 256 个字符的迁移密码，点击「导出加密备份」，选定保存位置。请使用独立的强密码并单独保管，忘记密码后只能从原机重新导出。
+2. 将 `.subrelay` 文件复制到目标电脑。在相同版本的 [Windows x64](../windows/README.md) 或 Mac 端选择「备份与迁移 → 恢复备份」，选择文件、输入密码并确认。目标电脑已有的数据会保留。
+3. 核对账号、分组、订阅和端口数量。Mac 按 ⌘Q，Windows 从系统托盘选择「退出 SubRelay」，再重新打开应用。关闭窗口会让网关继续运行。切换前可取消，重启后可选择「切回上一份数据」再重启。建议确认新机可用后停用旧机上的同一账号池，避免两端同时刷新授权。
+
+备份使用 Argon2id 和 AES-256-GCM 加密，文件上限 64 MiB。包含账号凭据、分组与模型路由、订阅配置、节点端口、代理绑定、本地 API 密钥、TLS 配置和定时测试计划。使用记录、日志、缓存和界面偏好留在原机。上游已撤销或过期且无法刷新的授权需要重新授权。请勿直接跨系统复制数据库目录。
 
 ## 检查与安装更新
 
@@ -62,7 +70,7 @@
 - 在「IP管理 → Mihomo」点击「重启内核」。这会从本地副本启动新进程，保留端口、代理记录和账号绑定，不会重新下载订阅。活动代理连接会断开，建议避开进行中的请求。
 - 启动时检查每个本机代理入口的认证响应，并用 macOS 的 lsof 核实端口由当前进程监听。端口冲突时只阻断冲突线路，不会自动改绑或直连。释放后尝试恢复原端口。每轮间隔约 5 秒，顺序检查最多 24 个入口，最多再复查 8 个近期活跃或出错的入口。进程退出或同一入口连续两次无响应时会自动尝试重启，每分钟最多 3 次。定时器停顿达到 30 秒时按唤醒处理。
 - 若显示上游超时、拒绝连接或解析失败，请检查网络、DNS 和节点服务。多个端口可能指向同一主机，建议选择另一台服务器测试。远端超时不会触发本机内核反复重启。展开「选择节点」可查看每个端口的账号数、入口应答、上游最近连通时间及连续失败次数。入口通过认证应答检查只能说明本地服务可用。上游状态来自网关连接、出口测试和最近一分钟的内核告警分类，不回显访问目标。状态读取失败时可点击「重试」。
-- 出现备用记录失效提示时，按提示的主代理 ID 编辑并重新选择备用节点。应用不会按同一端口自动改写旧绑定。托管节点请从订阅启停，代理列表仍支持批量测速。
+- 出现备用记录失效提示时，按提示的主代理 ID 编辑并重新选择备用节点。应用不会按同一端口自动改写旧绑定。也可直接在代理列表勾选托管节点并点击「停用选中节点」。跨订阅选择时只应用一次，跳过普通代理、被账号、备用代理或回退记录引用的节点。要重新启用，请在相应订阅下点击「选择节点」。
 - 本次运行最多保留 8 条重启记录。排查 Responses 流中断时，可在本机访问日志中查看 `stream_outcome`。其中 `completed` 表示收到成功结束事件，`client_canceled` 表示客户端取消，`core_switched` 表示托管流未完成且期间发生内核切换，`upstream_interrupted` 表示上游中断或失败。HTTP 200 只代表响应已经开始。
 
 内含未修改的 [Mihomo v1.19.35 源码对应版本](https://github.com/MetaCubeX/mihomo/tree/v1.19.35)，许可证 GPLv3。
@@ -79,7 +87,7 @@
 (cd frontend && pnpm install --frozen-lockfile)
 npm --prefix glass ci
 bash desktop/mac/build.sh
-(cd work/release-22 && shasum -a 256 -c SubRelay-0.3.10-macOS-arm64.dmg.sha256)
+(cd work/release-23 && shasum -a 256 -c SubRelay-0.4.0-macOS-arm64.dmg.sha256)
 ```
 
 控制台与官网共用 [Liquid Glass 控件及构建脚本](../../glass/README.md)。生成桌面安装包时请运行完整的构建脚本，确保在 Go 嵌入资源前装入控件和样式。
@@ -88,6 +96,6 @@ bash desktop/mac/build.sh
 
 构建脚本会下载并校验 [Sparkle 2.11.0](https://github.com/sparkle-project/Sparkle/releases/tag/2.11.0)，也可以预先将官方 tar.xz 放在 `work/sparkle-2.11.0/` 下。普通构建只使用 `desktop/mac/sparkle.pub` 中的公钥。正式发布需要在 macOS 钥匙串中保留账户名为 `com.jumeisama.sub2api` 的 Sparkle 私钥。请加密备份私钥，切勿提交或上传。丢失密钥后，已安装的临时签名版本将无法信任新密钥签发的更新。
 
-1. 递增 `backend/cmd/server/VERSION` 与 `package.sh` 的构建号。提交本次发布代码，从干净的提交运行完整构建。用 `go version -m work/trial/sub2api` 核对 `vcs.revision` 等于标签目标且 `vcs.modified=false`。将本次更新说明写入纯文本文件，例如 `work/notes22.txt`。
-2. 在仓库根目录执行 `bash desktop/mac/appcast.sh work/release-22 work/notes22.txt`。按实际构建号替换路径。脚本会校验镜像、嵌入说明、签署清单和镜像并验证签名。重新打包或修改说明后需要重新生成清单。
-3. 创建标签为 `subrelay-mac-0.3.10`（替换为实际版本号）的 GitHub Release 草稿。同时上传 DMG、对应的 `.sha256` 和 `appcast.xml`。核对附件后再发布为 Latest，确保 [稳定版更新清单](https://github.com/JumeiSama/SubRelay/releases/latest/download/appcast.xml) 始终可用。发布后下载此清单与本地逐字节比对，并从应用内检查更新。可在没有签名私钥的 Mac 上执行 `bash desktop/mac/verify-update.sh work/release-22`，独立核对版本、下载地址及两份签名。
+1. 递增 `backend/cmd/server/VERSION` 与 `package.sh` 的构建号。提交本次发布代码，从干净的提交运行完整构建。用 `go version -m work/trial/sub2api` 核对 `vcs.revision` 等于标签目标且 `vcs.modified=false`。将本次更新说明写入纯文本文件，例如 `work/notes23.txt`。
+2. 在仓库根目录执行 `bash desktop/mac/appcast.sh work/release-23 work/notes23.txt`。按实际构建号替换路径。脚本会校验镜像、嵌入说明、签署清单和镜像并验证签名。重新打包或修改说明后需要重新生成清单。
+3. 创建标签为 `subrelay-0.4.0`（替换为实际版本号）的 GitHub Release 草稿。同时上传 DMG、Windows ZIP、两个对应的 `.sha256` 和 `appcast.xml`。核对附件后再发布为 Latest，确保 [稳定版更新清单](https://github.com/JumeiSama/SubRelay/releases/latest/download/appcast.xml) 始终可用。发布后通过 GitHub Release 附件元数据核对大小和 SHA-256。可在没有签名私钥的 Mac 上执行 `bash desktop/mac/verify-update.sh work/release-23`，独立核对版本、下载地址及两份签名。

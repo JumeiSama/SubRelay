@@ -1,8 +1,20 @@
-# SubRelay · Apple Silicon
+# SubRelay · macOS 与 Windows
 
-SubRelay 是基于 Sub2API 的 Mac 本地账号池。用独立窗口管理上游账号，把同一组账号接到一个本机 API 地址。内置 PostgreSQL、Redis 和 Mihomo，无需 Docker。
+SubRelay 是基于 Sub2API 的桌面账号池。用独立窗口管理上游账号，把同一组账号接到一个本机 API 地址。内置 PostgreSQL、Redis 和 Mihomo，无需 Docker。
 
-**[下载 Mac ARM64 版](https://github.com/JumeiSama/SubRelay/releases/download/subrelay-mac-0.3.10/SubRelay-0.3.10-macOS-arm64.dmg)** · [项目官网](https://subrelay.luxsylva.tech/) · [安装与升级](desktop/mac/README.md) · [版本记录](https://github.com/JumeiSama/SubRelay/releases)
+**[下载 Windows x64 ZIP](https://github.com/JumeiSama/SubRelay/releases/download/subrelay-0.4.0/SubRelay-0.4.0-Windows-x64.zip)** · **[下载 Mac ARM64 DMG](https://github.com/JumeiSama/SubRelay/releases/download/subrelay-0.4.0/SubRelay-0.4.0-macOS-arm64.dmg)**
+
+[项目官网](https://subrelay.luxsylva.tech/) · [Windows 使用说明](desktop/windows/README.md) · [Mac 使用说明](desktop/mac/README.md) · [版本记录与 SHA-256](https://github.com/JumeiSama/SubRelay/releases)
+
+## 0.4.0 · 从 Mac 搬到 Windows
+
+1. 将 Mac 版升级到 0.4.0。打开侧栏「备份与迁移」，设置迁移密码，点击「导出加密备份」。
+2. 保管好密码，把保存的 `.subrelay` 文件复制到 Windows。完整解压 Windows ZIP，运行 `SubRelay.exe`，打开「备份与迁移 → 恢复备份」，选择文件并输入密码。
+3. 确认恢复并核对数量。从系统托盘选择「退出 SubRelay」，重新打开即可使用。原有数据保留，可在迁移面板切回上一份。迁移完成后建议只在一台设备上运行相同的账号池，避免两端同时刷新授权。
+
+备份包含账号凭据、分组、订阅、启用的节点与端口、代理绑定和 API 密钥。使用记录、日志和缓存留在原机。密码无法找回，请勿分享备份或上传到公共仓库。
+
+在「IP管理」的代理列表里勾选订阅托管节点，点击「停用选中节点」。可跨订阅选择，仍被账号、备用代理或回退记录引用的节点会保留，普通代理不受影响。
 
 ## 0.3.10 · 代理稳定性与版本显示
 
@@ -97,7 +109,7 @@ SubRelay 是基于 Sub2API 的 Mac 本地账号池。用独立窗口管理上游
 | 删除订阅，节点仍有账号或备用引用 | 保留端口并拒绝连接，解除引用后约一分钟回收 |
 | 订阅更新时节点暂时消失 | 保留原绑定并阻断，等待同名节点恢复 |
 
-支持 macOS 13 及以上的 Apple 芯片 Mac。应用采用临时签名，未经 Apple 公证。默认数据目录为 `~/Library/Application Support/Sub2API`。未绑定代理的账号仍可直连。
+Mac 版面向 macOS 13 及以上的 Apple 芯片 Mac，采用临时签名，未经 Apple 公证。默认数据目录为 `~/Library/Application Support/Sub2API`。Windows 版面向 Windows 10/11 x64，未签署发布者证书，默认数据目录为 `%LOCALAPPDATA%\SubRelay`。未绑定代理的账号仍可直连。
 
 ---
 

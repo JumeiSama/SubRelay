@@ -21,6 +21,6 @@ trap 'rm -rf "$stage"' EXIT
 cp "$out/$dmg" "$stage/"
 cp "$notes" "$stage/${dmg%.dmg}.txt"
 "$tools/generate_appcast" --account "$account" --embed-release-notes \
-  --download-url-prefix "https://github.com/JumeiSama/SubRelay/releases/download/subrelay-mac-$version/" "$stage"
+  --download-url-prefix "https://github.com/JumeiSama/SubRelay/releases/download/subrelay-$version/" "$stage"
 bash desktop/mac/verify-update.sh "$stage"
 cp "$stage/appcast.xml" "$out/appcast.xml"

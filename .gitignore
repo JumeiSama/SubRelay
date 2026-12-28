@@ -169,3 +169,10 @@ issues/
 
 # Mac 桌面构建依赖、镜像和临时测试数据库均只留在本机。
 /work/
+
+# 桌面迁移文件仍含加密的账号凭据，禁止作为普通示例数据提交。
+*.subrelay
+desktop-profiles.json
+.desktop-profiles-*
+totp.key
+subscription.json

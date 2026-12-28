@@ -139,6 +139,7 @@ func registerRoutes(
 		registerGateway(lan.gateway)
 		control := v1.Group("/admin", gin.HandlerFunc(adminAuth), panelRateLimiter.Global(),
 			gin.HandlerFunc(auditLog))
+		registerDesktopTransfer(control, cfg.Database)
 		control.GET("/lan", lan.handle)
 		control.PUT("/lan", lan.handle)
 		return

@@ -137,7 +137,7 @@ func coreCommand(ctx context.Context, config string, check bool) *exec.Cmd {
 		args = append([]string{"-t"}, args...)
 	}
 	cmd := exec.CommandContext(ctx, os.Getenv("MIHOMO_BIN"), args...)
-	cmd.Env = []string{"HOME=" + dir, "PATH=/usr/bin:/bin"}
+	prepareCoreCommand(cmd, dir)
 	return cmd
 }
 
@@ -180,7 +180,7 @@ func coreResponds(port int, wait time.Duration) bool {
 // 抢占端口的进程。只在启动时执行，轮询时无需持续创建额外进程。
 func ownsCorePorts(pid int, ports []int) error {
 	if runtime.GOOS != "darwin" {
-		return nil
+		return verifyPlatformListeners(pid, ports)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
